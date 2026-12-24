@@ -1,0 +1,55 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    background-color: #FAF7F0;
+    color: #49372D;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: #FAF7F0;
+    color: #49372D;
+    margin: 0;
+    min-height: 100vh;
+  }
+
+  /* Generous typography defaults when Hindi is active */
+  html[lang='hi'] body {
+    font-family: 'Noto Sans Devanagari', system-ui, sans-serif;
+    line-height: 1.7;
+  }
+
+  html[lang='en'] body {
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    line-height: 1.55;
+  }
+
+  /* Accessible, understated institutional focus ring */
+  :focus-visible {
+    outline: 2px solid #81301E;
+    outline-offset: 2px;
+  }
+}
+
+@page {
+  size: A4 portrait;
+  margin: 12mm;
+}
+
+@media print {
+  html,
+  body {
+    background-color: #FFFFFF !important;
+    color: #1A1A1A !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .print-avoid-break {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}
