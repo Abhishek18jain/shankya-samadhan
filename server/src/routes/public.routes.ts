@@ -63,12 +63,25 @@ publicRouter.get('/categories', async (_req, res) => {
 
 /**
  * GET /api/v1/public/sessions
- * Publicly visible published sessions only.
+ * Returns published sessions plus any session referenced by at least one published answer,
+ * so published answers always resolve their YouTube session metadata publicly.
  */
 publicRouter.get('/sessions', async (_req, res) => {
-  const sessions = await Session.find({ status: 'published' })
+  const publishedAnswerSessionIds = await Answer.distinct('sessionId', {
+    status: 'published',
+  });
+
+  const sessions = await Session.find({
+    $or: [
+      { status: 'published' },
+      ...(publishedAnswerSessionIds.length > 0
+        ? [{ _id: { $in: publishedAnswerSessionIds } }]
+        : []),
+    ],
+  })
     .sort({ sessionDate: -1 })
     .lean();
+
   res.json({
     items: sessions.map((s) => serializeSession(s)),
   });
@@ -240,7 +253,8 @@ publicRouter.get('/answers/:id', async (req, res) => {
   }
 
   const [sessionDoc, categoryDoc, sameCategoryRelated] = await Promise.all([
-    Session.findOne({ _id: answerDoc.sessionId, status: 'published' }).lean(),
+    // Once an Answer is published, always resolve its linked Session so its YouTube clip plays
+    Session.findById(answerDoc.sessionId).lean(),
     Category.findById(answerDoc.categoryId).lean(),
     Answer.find({
       _id: { $ne: answerDoc._id },

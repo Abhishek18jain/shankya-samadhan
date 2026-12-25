@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   ChevronRight,
   Clock,
+  ExternalLink,
   Loader2,
   Play,
   Video,
@@ -13,8 +14,14 @@ import {
 import { useLanguage } from '../../context/LanguageContext';
 import { useAdminData } from '../../context/AdminDataContext';
 import { api } from '../../services/api';
-import { formatDate, formatTimestamp } from '../../utils/format';
+import {
+  formatDate,
+  formatTimestamp,
+  isValidYouTubeVideoId,
+  parseYouTubeVideoId,
+} from '../../utils/format';
 import { AnswerCard } from '../../components/AnswerCard';
+import { YouTubePlayer } from '../../components/YouTubePlayer';
 import type { Answer, Category, Session } from '../../types';
 
 export function SamadhanDetailPage() {
@@ -40,9 +47,17 @@ export function SamadhanDetailPage() {
   const contextAnswer = answers.find(
     (a) => a.id === id && a.status === 'published'
   );
+  const contextSession = contextAnswer
+    ? sessions.find((s) => s.id === contextAnswer.sessionId)
+    : undefined;
 
+  // Always fetch detail when either the answer OR its linked session is missing from context
   useEffect(() => {
-    if (!id || contextAnswer) {
+    if (!id) {
+      setFetchedDetail(null);
+      return;
+    }
+    if (contextAnswer && contextSession) {
       setFetchedDetail(null);
       return;
     }
@@ -62,15 +77,19 @@ export function SamadhanDetailPage() {
     return () => {
       active = false;
     };
-  }, [id, contextAnswer]);
+  }, [id, contextAnswer, contextSession]);
 
-  const answer = contextAnswer ?? fetchedDetail?.answer;
+  const activeFetchedDetail =
+    fetchedDetail && fetchedDetail.answer.id === id ? fetchedDetail : null;
+  const answer = activeFetchedDetail?.answer ?? contextAnswer;
   const category = answer
-    ? categoryMap.get(answer.categoryId) ?? fetchedDetail?.category ?? undefined
+    ? categoryMap.get(answer.categoryId) ??
+      activeFetchedDetail?.category ??
+      undefined
     : undefined;
   const session = answer
-    ? sessions.find((s) => s.id === answer.sessionId) ??
-      fetchedDetail?.session ??
+    ? activeFetchedDetail?.session ??
+      sessions.find((s) => s.id === answer.sessionId) ??
       undefined
     : undefined;
 
@@ -135,14 +154,16 @@ export function SamadhanDetailPage() {
     answer.verifiedAt ?? answer.createdAt,
     language
   );
-  const videoId = session?.youtubeVideoId ?? 'PLACEHOLDER_VIDEO';
-  const isPlaceholderVideo = videoId.startsWith('PLACEHOLDER');
-
-  const embedUrl = `https://www.youtube.com/embed/${encodeURIComponent(
-    videoId
-  )}?start=${answer.startTime}&end=${answer.endTime}${
-    autoplayRequested ? '&autoplay=1' : ''
-  }&rel=0`;
+  const resolvedVideoId = isValidYouTubeVideoId(session?.youtubeVideoId)
+    ? session.youtubeVideoId
+    : session?.youtubeUrl
+      ? parseYouTubeVideoId(session.youtubeUrl)
+      : null;
+  const directYouTubeUrl = resolvedVideoId
+    ? `https://www.youtube.com/watch?v=${encodeURIComponent(
+        resolvedVideoId
+      )}&t=${Math.max(0, Math.floor(answer.startTime))}s`
+    : null;
 
   const handlePlayFromStart = () => {
     setAutoplayRequested(true);
@@ -218,17 +239,29 @@ export function SamadhanDetailPage() {
 
         {/* YouTube Timestamp Player + Saffron/Maroon Control Bar */}
         <div className="mt-7 overflow-hidden rounded-lg border border-saffron/35 bg-surface">
-          <div className="aspect-video w-full bg-brown/10">
-            <iframe
-              key={`${answer.id}-${playbackKey}`}
-              src={embedUrl}
+          {!session && isFetchingDetail ? (
+            <div className="flex aspect-video w-full flex-col items-center justify-center gap-2.5 bg-cream text-brown">
+              <Loader2
+                className="h-6 w-6 animate-spin text-maroon"
+                aria-hidden="true"
+              />
+              <p className="text-xs font-medium text-brown/80 sm:text-sm">
+                {language === 'hi'
+                  ? 'सत्र वीडियो लोड हो रहा है...'
+                  : 'Loading session video...'}
+              </p>
+            </div>
+          ) : (
+            <YouTubePlayer
+              videoId={session?.youtubeVideoId}
+              youtubeUrl={session?.youtubeUrl}
               title={pickText(answer.question)}
-              loading="lazy"
-              className="h-full w-full border-0"
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-              allowFullScreen
+              startTime={answer.startTime}
+              endTime={answer.endTime}
+              autoplay={autoplayRequested}
+              playbackKey={playbackKey}
             />
-          </div>
+          )}
 
           {/* Saffron/Maroon Control Bar directly beneath player */}
           <div className="flex flex-col items-start justify-between gap-3 border-t border-saffron/35 bg-cream px-4 py-3.5 sm:flex-row sm:items-center sm:px-5">
@@ -245,24 +278,33 @@ export function SamadhanDetailPage() {
               </span>
             </div>
 
-            <button
-              type="button"
-              onClick={handlePlayFromStart}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded border border-maroon bg-maroon px-4 py-2 text-xs font-semibold text-surface transition-colors hover:bg-maroon/90 sm:text-sm"
-            >
-              <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
-              <span>
-                {t.detail.playFromButton}{' '}
-                <span className="font-['Inter']">{startFormatted}</span>
-              </span>
-            </button>
-          </div>
-
-          {isPlaceholderVideo && (
-            <div className="border-t border-brown/10 bg-surface px-4 py-2.5 text-xs text-brown/70 sm:px-5">
-              {t.detail.videoPlaceholderNote}
+            <div className="flex flex-wrap items-center gap-2.5">
+              {resolvedVideoId && (
+                <button
+                  type="button"
+                  onClick={handlePlayFromStart}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded border border-maroon bg-maroon px-4 py-2 text-xs font-semibold text-surface transition-colors hover:bg-maroon/90 sm:text-sm"
+                >
+                  <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
+                  <span>
+                    {t.detail.playFromButton}{' '}
+                    <span className="font-['Inter']">{startFormatted}</span>
+                  </span>
+                </button>
+              )}
+              {directYouTubeUrl && (
+                <a
+                  href={directYouTubeUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded border border-brown/30 bg-surface px-3.5 py-2 text-xs font-semibold text-brown transition-colors hover:border-maroon hover:text-maroon sm:text-sm"
+                >
+                  <span>{language === 'hi' ? 'यूट्यूब पर खोलें' : 'Open on YouTube'}</span>
+                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                </a>
+              )}
             </div>
-          )}
+          </div>
         </div>
 
         {/* Verified Written Answer Card */}

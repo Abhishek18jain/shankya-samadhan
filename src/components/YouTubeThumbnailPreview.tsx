@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Play, Video } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
+import { isValidYouTubeVideoId } from '../utils/format';
 
 interface YouTubeThumbnailPreviewProps {
   videoId: string | null;
@@ -19,13 +20,13 @@ export function YouTubeThumbnailPreview({
   const { language } = useLanguage();
   const [imgFailed, setImgFailed] = useState(false);
 
-  const isPlaceholder = !videoId || videoId.startsWith('PLACEHOLDER');
+  const validId = isValidYouTubeVideoId(videoId) ? videoId : null;
 
   useEffect(() => {
     setImgFailed(false);
-  }, [videoId]);
+  }, [validId]);
 
-  const showImage = Boolean(videoId) && !isPlaceholder && !imgFailed;
+  const showImage = Boolean(validId) && !imgFailed;
 
   return (
     <div className="overflow-hidden rounded-lg border border-saffron/35 bg-cream">

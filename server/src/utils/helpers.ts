@@ -1,42 +1,62 @@
+const YOUTUBE_VIDEO_ID_REGEX = /^[a-zA-Z0-9_-]{11}$/;
+
+export function isValidYouTubeVideoId(
+  value: string | null | undefined
+): value is string {
+  if (!value) return false;
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.toUpperCase().startsWith('PLACEHOLDER')) {
+    return false;
+  }
+  return YOUTUBE_VIDEO_ID_REGEX.test(trimmed);
+}
+
 /**
- * Extracts a YouTube video ID from standard watch, short, embed, shorts, or live URLs.
- * Also accepts direct video / placeholder IDs without whitespace.
+ * Extracts a valid 11-character YouTube video ID from standard watch, youtu.be,
+ * embed, shorts, live, or /v/ URLs (with or without protocol), or a direct video ID.
  */
 export function parseYouTubeVideoId(input: string): string | null {
   const trimmed = input.trim();
   if (!trimmed) return null;
 
+  if (isValidYouTubeVideoId(trimmed)) {
+    return trimmed;
+  }
+
+  const candidateUrl = /^https?:\/\//i.test(trimmed)
+    ? trimmed
+    : /^(?:www\.|m\.)?(?:youtube\.com|youtu\.be|youtube-nocookie\.com)\//i.test(
+          trimmed
+        )
+      ? `https://${trimmed}`
+      : trimmed;
+
   try {
-    const url = new URL(trimmed);
-    const host = url.hostname.replace(/^www\./, '').toLowerCase();
+    const url = new URL(candidateUrl);
+    const host = url.hostname.replace(/^(?:www\.|m\.)/, '').toLowerCase();
 
     if (host === 'youtu.be') {
       const id = url.pathname.split('/').filter(Boolean)[0];
-      return id || null;
+      return isValidYouTubeVideoId(id) ? id : null;
     }
 
-    if (
-      host === 'youtube.com' ||
-      host === 'm.youtube.com' ||
-      host === 'youtube-nocookie.com'
-    ) {
+    if (host === 'youtube.com' || host === 'youtube-nocookie.com') {
       const vParam = url.searchParams.get('v');
-      if (vParam) return vParam;
+      if (isValidYouTubeVideoId(vParam)) return vParam;
 
       const segments = url.pathname.split('/').filter(Boolean);
       if (
         (segments[0] === 'embed' ||
           segments[0] === 'shorts' ||
-          segments[0] === 'live') &&
-        segments[1]
+          segments[0] === 'live' ||
+          segments[0] === 'v') &&
+        isValidYouTubeVideoId(segments[1])
       ) {
         return segments[1];
       }
     }
   } catch {
-    if (/^[a-zA-Z0-9_-]{6,40}$/.test(trimmed)) {
-      return trimmed;
-    }
+    return null;
   }
 
   return null;
