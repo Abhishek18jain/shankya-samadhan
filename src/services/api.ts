@@ -12,11 +12,18 @@ import type {
   SubmissionStatus,
 } from '../types';
 
-const API_BASE_URL =
-  (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(
-    /\/+$/,
-    ''
-  ) ?? 'http://localhost:5000/api/v1';
+function resolveApiBaseUrl(): string {
+  const raw = (
+    (import.meta.env.VITE_API_BASE_URL as string | undefined) ??
+    'http://localhost:5000/api/v1'
+  )
+    .trim()
+    .replace(/\/+$/, '');
+
+  return raw.endsWith('/api/v1') ? raw : `${raw}/api/v1`;
+}
+
+const API_BASE_URL = resolveApiBaseUrl();
 
 export class ApiError extends Error {
   status: number;

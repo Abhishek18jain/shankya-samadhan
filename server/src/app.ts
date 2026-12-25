@@ -2,7 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
-import { env } from './config/env.js';
+import { env, normalizeOrigin } from './config/env.js';
 import { publicRouter } from './routes/public.routes.js';
 import { authRouter } from './routes/auth.routes.js';
 import { adminRouter } from './routes/admin.routes.js';
@@ -16,11 +16,25 @@ export function createApp() {
   // Security headers
   app.use(helmet());
 
-  // CORS configured strictly for our Vite frontend with HttpOnly cookie credentials
+  const allowedOrigins = Array.from(
+    new Set(
+      [
+        'https://shankya-samadhan-src.vercel.app',
+        'http://localhost:5173',
+        ...env.clientUrls,
+      ]
+        .map(normalizeOrigin)
+        .filter((origin) => Boolean(origin) && origin !== '*')
+    )
+  );
+
   app.use(
     cors({
-      origin: env.clientUrl,
+      origin: allowedOrigins,
       credentials: true,
+      methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+      allowedHeaders: ['Content-Type', 'Authorization', 'Accept'],
+      optionsSuccessStatus: 204,
     })
   );
 

@@ -8,7 +8,7 @@ async function bootstrap(): Promise<void> {
 
   const server = app.listen(env.port, () => {
     console.log(
-      `[Jigyasa Samadhan API] Listening on http://localhost:${env.port} (CORS origin: ${env.clientUrl})`
+      `[Jigyasa Samadhan API] Listening on http://localhost:${env.port} (CORS origins: ${env.clientUrls.join(', ')})`
     );
   });
 

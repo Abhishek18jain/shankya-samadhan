@@ -12,11 +12,19 @@ import {
 
 const COOKIE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 
-function getAuthCookieOptions() {
+function getAuthCookieOptions(req: Request) {
+  const forwardedProto = req.headers['x-forwarded-proto'];
+  const isHttpsRequest =
+    req.secure ||
+    forwardedProto === 'https' ||
+    (Array.isArray(forwardedProto) && forwardedProto.includes('https'));
+  const isCrossSiteHttps =
+    env.isProduction || Boolean(process.env.RENDER) || isHttpsRequest;
+
   return {
     httpOnly: true,
-    sameSite: 'lax' as const,
-    secure: env.isProduction,
+    sameSite: isCrossSiteHttps ? ('none' as const) : ('lax' as const),
+    secure: isCrossSiteHttps,
     path: '/',
   };
 }
@@ -65,7 +73,7 @@ export async function loginAdmin(req: Request, res: Response): Promise<void> {
   );
 
   res.cookie(AUTH_COOKIE_NAME, token, {
-    ...getAuthCookieOptions(),
+    ...getAuthCookieOptions(req),
     maxAge: COOKIE_MAX_AGE_MS,
   });
 
@@ -82,8 +90,8 @@ export async function loginAdmin(req: Request, res: Response): Promise<void> {
 /**
  * POST /api/v1/auth/logout
  */
-export function logoutAdmin(_req: Request, res: Response): void {
-  res.clearCookie(AUTH_COOKIE_NAME, getAuthCookieOptions());
+export function logoutAdmin(req: Request, res: Response): void {
+  res.clearCookie(AUTH_COOKIE_NAME, getAuthCookieOptions(req));
   res.status(200).json({ success: true });
 }
 
