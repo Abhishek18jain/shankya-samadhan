@@ -105,6 +105,7 @@ AnswerSchema.pre('validate', function (next) {
 });
 
 AnswerSchema.index({ status: 1, verifiedAt: -1, createdAt: -1 });
+AnswerSchema.index({ categoryId: 1, status: 1, verifiedAt: -1 });
 AnswerSchema.index({ sessionId: 1, startTimeSec: 1 });
 AnswerSchema.index({ sessionId: 1, status: 1, startTimeSec: 1 });
 

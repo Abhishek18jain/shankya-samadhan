@@ -56,6 +56,8 @@ export function SabhiSamadhanPage() {
 
   const requestIdRef = useRef(0);
   const controllerRef = useRef<AbortController | null>(null);
+  const searchParamsRef = useRef(searchParams);
+  searchParamsRef.current = searchParams;
 
   const fetchSessions = useCallback(
     async (pageNumber: number) => {
@@ -89,7 +91,7 @@ export function SabhiSamadhanPage() {
 
         // If user navigated to a page past totalPages, gently snap back
         if (pageNumber > res.totalPages && res.totalPages >= 1) {
-          const nextParams = new URLSearchParams(searchParams);
+          const nextParams = new URLSearchParams(searchParamsRef.current);
           if (res.totalPages === 1) {
             nextParams.delete('page');
           } else {
@@ -118,7 +120,7 @@ export function SabhiSamadhanPage() {
         }
       }
     },
-    [searchParams, setSearchParams, t.sabhiSamadhan.errorDescription]
+    [setSearchParams, t.sabhiSamadhan.errorDescription]
   );
 
   useEffect(() => {

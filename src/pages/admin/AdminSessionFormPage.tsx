@@ -1,12 +1,12 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { AlertCircle, Loader2, Save } from 'lucide-react';
+import { AlertCircle, ArrowLeft, Loader2, Save } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useAdminData } from '../../context/AdminDataContext';
-import { ApiError } from '../../services/api';
+import { api, ApiError } from '../../services/api';
 import { YouTubeThumbnailPreview } from '../../components/YouTubeThumbnailPreview';
 import { parseYouTubeVideoId } from '../../utils/format';
-import type { SessionStatus } from '../../types';
+import type { Session, SessionStatus } from '../../types';
 
 const MIN_SESSION_DATE = '2026-10-01';
 
@@ -14,10 +14,40 @@ export function AdminSessionFormPage() {
   const { id } = useParams();
   const isEditMode = Boolean(id);
   const { language } = useLanguage();
-  const { getSessionById, createSession, updateSession } = useAdminData();
+  const { getSessionById, createSession, updateSession, isLoadingAdmin } =
+    useAdminData();
   const navigate = useNavigate();
 
-  const existing = id ? getSessionById(id) : undefined;
+  const contextSession = id ? getSessionById(id) : undefined;
+  const [fetchedSession, setFetchedSession] = useState<Session | null>(null);
+  const [isFetchingExisting, setIsFetchingExisting] = useState(false);
+
+  useEffect(() => {
+    if (!id || contextSession) {
+      setFetchedSession(null);
+      return;
+    }
+    let active = true;
+    setIsFetchingExisting(true);
+    api.admin
+      .getSessionById(id)
+      .then((res) => {
+        if (active) setFetchedSession(res.session);
+      })
+      .catch(() => {
+        if (active) setFetchedSession(null);
+      })
+      .finally(() => {
+        if (active) setIsFetchingExisting(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [id, contextSession]);
+
+  const existing =
+    contextSession ??
+    (fetchedSession?.id === id ? fetchedSession : undefined);
 
   const [titleEn, setTitleEn] = useState(existing?.title.en ?? '');
   const [titleHi, setTitleHi] = useState(existing?.title.hi ?? '');
@@ -41,8 +71,57 @@ export function AdminSessionFormPage() {
       setStatus(existing.status);
       setYoutubeUrl(existing.youtubeUrl);
       setDescription(existing.description ?? existing.notes?.en ?? '');
+      setErrors({});
+      setServerError('');
+    } else if (!id) {
+      // Reset cleanly when transitioning from edit mode to new session mode
+      setTitleEn('');
+      setTitleHi('');
+      setDate('2026-10-15');
+      setStatus('draft');
+      setYoutubeUrl('');
+      setDescription('');
+      setErrors({});
+      setServerError('');
     }
-  }, [existing]);
+  }, [existing, id]);
+
+  if (isEditMode && !existing && (isLoadingAdmin || isFetchingExisting)) {
+    return (
+      <div className="mx-auto flex max-w-4xl justify-center px-4 py-14 sm:px-6">
+        <div className="inline-flex items-center gap-2.5 rounded-lg border border-saffron/30 bg-surface px-5 py-3 text-sm font-medium text-brown">
+          <Loader2
+            className="h-4 w-4 animate-spin text-maroon"
+            aria-hidden="true"
+          />
+          <span>
+            {language === 'hi' ? 'सत्र लोड हो रहा है...' : 'Loading session...'}
+          </span>
+        </div>
+      </div>
+    );
+  }
+
+  if (isEditMode && !existing) {
+    return (
+      <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6">
+        <div className="rounded-lg border border-saffron/30 bg-surface p-8 text-center">
+          <h2 className="text-xl font-bold text-maroon">
+            {language === 'hi' ? 'सत्र उपलब्ध नहीं है' : 'Session Not Found'}
+          </h2>
+          <Link
+            to="/admin/sessions"
+            className="mt-5 inline-flex items-center gap-1.5 rounded border border-maroon bg-maroon px-5 py-2 text-sm font-semibold text-surface hover:bg-maroon/90"
+          >
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            <span>
+              {language === 'hi' ? 'सत्र सूची पर लौटें' : 'Back to Sessions'}
+            </span>
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   const parsedVideoId = parseYouTubeVideoId(youtubeUrl);
 

@@ -41,6 +41,10 @@ export function AdminSettingsPage() {
   const [activeTab, setActiveTab] = useState<SettingsTab>('categories');
   const [statusNotice, setStatusNotice] = useState('');
   const [errorNotice, setErrorNotice] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [failedPatronImgIds, setFailedPatronImgIds] = useState<
+    Record<string, boolean>
+  >({});
 
   // --- Tab 1: Categories state ---
   const [catDrafts, setCatDrafts] = useState<
@@ -107,7 +111,8 @@ export function AdminSettingsPage() {
     catDrafts[id] ?? { en: fallbackEn, hi: fallbackHi };
 
   const handleSaveCategory = async (id: string, en: string, hi: string) => {
-    if (!en.trim() || !hi.trim()) return;
+    if (isSubmitting || !en.trim() || !hi.trim()) return;
+    setIsSubmitting(true);
     try {
       await updateCategory(id, { en: en.trim(), hi: hi.trim() });
       flashNotice(
@@ -117,12 +122,15 @@ export function AdminSettingsPage() {
       );
     } catch (err) {
       flashError(err, 'Failed to update category.');
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
   const handleAddCategory = async (e: FormEvent) => {
     e.preventDefault();
-    if (!newCatEn.trim() || !newCatHi.trim()) return;
+    if (isSubmitting || !newCatEn.trim() || !newCatHi.trim()) return;
+    setIsSubmitting(true);
     try {
       await addCategory({ en: newCatEn.trim(), hi: newCatHi.trim() });
       setNewCatEn('');
@@ -134,13 +142,16 @@ export function AdminSettingsPage() {
       );
     } catch (err) {
       flashError(err, 'Failed to add category.');
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
   // Profile & Password handlers
   const handleSaveProfile = async (e: FormEvent) => {
     e.preventDefault();
-    if (!displayName.trim() || !profileEmail.trim()) return;
+    if (isSubmitting || !displayName.trim() || !profileEmail.trim()) return;
+    setIsSubmitting(true);
     try {
       await updateAdminProfile({
         displayName: displayName.trim(),
@@ -153,11 +164,14 @@ export function AdminSettingsPage() {
       );
     } catch (err) {
       flashError(err, 'Failed to update profile.');
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
   const handlePasswordChange = async (e: FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
     if (!currentPassword.trim()) {
       setPasswordError(
         language === 'hi'
@@ -166,11 +180,11 @@ export function AdminSettingsPage() {
       );
       return;
     }
-    if (newPassword.length < 6) {
+    if (newPassword.length < 8) {
       setPasswordError(
         language === 'hi'
-          ? 'नया पासवर्ड कम से कम 6 अक्षरों का होना चाहिए।'
-          : 'New password must be at least 6 characters.'
+          ? 'नया पासवर्ड कम से कम 8 अक्षरों का होना चाहिए।'
+          : 'New password must be at least 8 characters.'
       );
       return;
     }
@@ -184,6 +198,7 @@ export function AdminSettingsPage() {
     }
 
     setPasswordError('');
+    setIsSubmitting(true);
     try {
       await updateAdminPassword(currentPassword, newPassword);
       setCurrentPassword('');
@@ -198,12 +213,16 @@ export function AdminSettingsPage() {
       setPasswordError(
         err instanceof ApiError ? err.message : 'Failed to update password.'
       );
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
   // Footer & Contact handler
   const handleSaveFooter = async (e: FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
+    setIsSubmitting(true);
     try {
       await updateSiteSettings({
         contactEmail: contactEmail.trim(),
@@ -222,6 +241,8 @@ export function AdminSettingsPage() {
       );
     } catch (err) {
       flashError(err, 'Failed to save footer settings.');
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -250,6 +271,7 @@ export function AdminSettingsPage() {
 
   const handleSavePatron = async (e: FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
     if (!patronNameEn.trim() || !patronCityEn.trim()) {
       setPatronError(
         language === 'hi'
@@ -259,10 +281,20 @@ export function AdminSettingsPage() {
       return;
     }
 
+    const trimmedPhoto = patronPhotoUrl.trim();
+    if (trimmedPhoto && !/^https?:\/\//i.test(trimmedPhoto)) {
+      setPatronError(
+        language === 'hi'
+          ? 'छायाचित्र URL http:// या https:// से प्रारंभ होना चाहिए।'
+          : 'Photo URL must start with http:// or https://.'
+      );
+      return;
+    }
+
     const payload = {
       name: patronNameEn.trim(),
       city: patronCityEn.trim(),
-      photoUrl: patronPhotoUrl.trim(),
+      photoUrl: trimmedPhoto,
       nameLocalized: {
         en: patronNameEn.trim(),
         hi: patronNameHi.trim() || patronNameEn.trim(),
@@ -273,9 +305,15 @@ export function AdminSettingsPage() {
       },
     };
 
+    setIsSubmitting(true);
     try {
       if (editingPatronId) {
         await updatePatron(editingPatronId, payload);
+        setFailedPatronImgIds((prev) => {
+          const copy = { ...prev };
+          delete copy[editingPatronId];
+          return copy;
+        });
         flashNotice(
           language === 'hi'
             ? 'पुण्यार्जक विवरण अद्यतन किया गया और मुख्य पृष्ठ पर दिख रहा है।'
@@ -295,6 +333,8 @@ export function AdminSettingsPage() {
       setPatronError(
         err instanceof ApiError ? err.message : 'Failed to save patron.'
       );
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -972,10 +1012,18 @@ export function AdminSettingsPage() {
                   className="flex items-center gap-3.5 rounded-lg border border-saffron/25 bg-cream/40 p-3.5"
                 >
                   <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full border-[1.5px] border-saffron/70 bg-surface">
-                    {patron.photoUrl ? (
+                    {patron.photoUrl &&
+                    /^https?:\/\//i.test(patron.photoUrl) &&
+                    !failedPatronImgIds[patron.id] ? (
                       <img
                         src={patron.photoUrl}
                         alt={nameText}
+                        onError={() =>
+                          setFailedPatronImgIds((prev) => ({
+                            ...prev,
+                            [patron.id]: true,
+                          }))
+                        }
                         className="h-full w-full object-cover"
                       />
                     ) : (

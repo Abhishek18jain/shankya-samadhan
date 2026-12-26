@@ -12,14 +12,24 @@ import type {
   SubmissionStatus,
 } from '../types';
 
-function resolveApiBaseUrl(): string {
-  const raw = (
-    (import.meta.env.VITE_API_BASE_URL as string | undefined) ??
-    'http://localhost:5000/api/v1'
-  )
-    .trim()
-    .replace(/\/+$/, '');
+const DEFAULT_REQUEST_TIMEOUT_MS = 25_000;
 
+let unauthorizedHandler: (() => void) | null = null;
+
+export function setUnauthorizedHandler(handler: (() => void) | null): void {
+  unauthorizedHandler = handler;
+}
+
+function resolveApiBaseUrl(): string {
+  const configured =
+    (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '';
+  // Guard against accidental comma-separated env strings
+  const firstEntry = configured
+    .split(',')
+    .map((entry) => entry.trim())
+    .find(Boolean);
+
+  const raw = (firstEntry || 'http://localhost:5000/api/v1').replace(/\/+$/, '');
   return raw.endsWith('/api/v1') ? raw : `${raw}/api/v1`;
 }
 
@@ -48,7 +58,14 @@ type QueryParams = Record<string, string | number | boolean | undefined | null>;
 
 function buildUrl(path: string, query?: QueryParams): string {
   const normalizedPath = path.startsWith('/') ? path : `/${path}`;
-  const url = new URL(`${API_BASE_URL}${normalizedPath}`);
+  const rawTarget = `${API_BASE_URL}${normalizedPath}`;
+  const base =
+    typeof window !== 'undefined' && window.location?.origin
+      ? window.location.origin
+      : 'http://localhost:5173';
+  const url = /^https?:\/\//i.test(rawTarget)
+    ? new URL(rawTarget)
+    : new URL(rawTarget, base);
 
   if (query) {
     for (const [key, value] of Object.entries(query)) {
@@ -68,26 +85,83 @@ async function request<T>(
     body?: unknown;
     query?: QueryParams;
     signal?: AbortSignal;
+    timeoutMs?: number;
   } = {}
 ): Promise<T> {
-  const { method = 'GET', body, query, signal } = options;
-
-  const response = await fetch(buildUrl(path, query), {
-    method,
-    credentials: 'include',
-    headers: {
-      Accept: 'application/json',
-      ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
-    },
-    ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+  const {
+    method = 'GET',
+    body,
+    query,
     signal,
-  });
+    timeoutMs = DEFAULT_REQUEST_TIMEOUT_MS,
+  } = options;
+
+  const controller = new AbortController();
+  let timedOut = false;
+
+  const onExternalAbort = () => controller.abort();
+  if (signal) {
+    if (signal.aborted) {
+      controller.abort();
+    } else {
+      signal.addEventListener('abort', onExternalAbort, { once: true });
+    }
+  }
+
+  const timeoutId =
+    timeoutMs > 0
+      ? globalThis.setTimeout(() => {
+          timedOut = true;
+          controller.abort();
+        }, timeoutMs)
+      : undefined;
+
+  let response: Response;
+  try {
+    response = await fetch(buildUrl(path, query), {
+      method,
+      credentials: 'include',
+      headers: {
+        Accept: 'application/json',
+        ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+      },
+      ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+      signal: controller.signal,
+    });
+  } catch (err) {
+    if (timedOut) {
+      throw new ApiError(
+        408,
+        'Request timed out. The server may be waking up — please try again.',
+        'REQUEST_TIMEOUT'
+      );
+    }
+    throw err;
+  } finally {
+    if (timeoutId !== undefined) {
+      globalThis.clearTimeout(timeoutId);
+    }
+    if (signal) {
+      signal.removeEventListener('abort', onExternalAbort);
+    }
+  }
 
   const contentType = response.headers.get('content-type') ?? '';
   const isJson = contentType.includes('application/json');
-  const payload = isJson ? await response.json() : null;
+  let payload: unknown = null;
+  if (isJson) {
+    try {
+      payload = await response.json();
+    } catch {
+      payload = null;
+    }
+  }
 
   if (!response.ok) {
+    if (response.status === 401 && path.startsWith('/admin')) {
+      unauthorizedHandler?.();
+    }
+
     const errBody = payload as {
       error?: string;
       code?: string;

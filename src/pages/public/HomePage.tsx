@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { BookOpen, CheckCircle2, PenLine, Search } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
@@ -13,10 +13,14 @@ export function HomePage() {
   const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState('');
 
-  const categoryMap = new Map(categories.map((c) => [c.id, c]));
-  const recentPublished = answers
-    .filter((a) => a.status === 'published')
-    .slice(0, 6);
+  const categoryMap = useMemo(
+    () => new Map(categories.map((c) => [c.id, c])),
+    [categories]
+  );
+  const recentPublished = useMemo(
+    () => answers.filter((a) => a.status === 'published').slice(0, 6),
+    [answers]
+  );
 
   const stepIcons = [PenLine, CheckCircle2, BookOpen];
 
@@ -123,7 +127,7 @@ export function HomePage() {
               {categories.map((cat) => (
                 <Link
                   key={cat.id}
-                  to={`/samadhan?q=${encodeURIComponent(pickText(cat.name))}`}
+                  to={`/samadhan?category=${encodeURIComponent(cat.id)}`}
                   className="rounded-full border border-saffron/40 bg-cream px-3 py-1 text-xs font-medium text-brown transition-colors hover:border-maroon hover:text-maroon"
                 >
                   {pickText(cat.name)}

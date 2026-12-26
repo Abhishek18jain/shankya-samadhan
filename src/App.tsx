@@ -1,7 +1,7 @@
-import { lazy, Suspense } from 'react';
-import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { lazy, Suspense, useEffect } from 'react';
+import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
-import { LanguageProvider } from './context/LanguageContext';
+import { LanguageProvider, useLanguage } from './context/LanguageContext';
 import { AuthProvider, RequireAdminAuth } from './context/AuthContext';
 import { AdminDataProvider } from './context/AdminDataContext';
 import { ScrollToTop } from './components/ScrollToTop';
@@ -127,6 +127,39 @@ function RouteLoadingFallback() {
   );
 }
 
+function DocumentTitleSync() {
+  const { pathname } = useLocation();
+  const { t } = useLanguage();
+
+  useEffect(() => {
+    let title = t.pages.home.title;
+    if (pathname === '/about') title = t.pages.about.title;
+    else if (pathname === '/submit') title = t.pages.submit.title;
+    else if (pathname === '/submit/success') title = t.pages.submitSuccess.title;
+    else if (pathname === '/samadhan') title = t.pages.samadhan.title;
+    else if (pathname.startsWith('/samadhan/')) title = t.pages.samadhanDetail.title;
+    else if (pathname === '/sabhi-samadhan') title = t.pages.sabhiSamadhan.title;
+    else if (pathname.startsWith('/sabhi-samadhan/')) title = t.pages.sabhiSamadhanDetail.title;
+    else if (pathname === '/admin/login') title = t.pages.adminLogin.title;
+    else if (pathname === '/admin') title = t.pages.adminDashboard.title;
+    else if (pathname === '/admin/submissions/print') title = t.pages.adminSubmissionsPrint.title;
+    else if (pathname.startsWith('/admin/submissions/')) title = t.pages.adminSubmissionDetail.title;
+    else if (pathname === '/admin/submissions') title = t.pages.adminSubmissions.title;
+    else if (pathname === '/admin/sessions/new') title = t.pages.adminSessionNew.title;
+    else if (pathname.startsWith('/admin/sessions/')) title = t.pages.adminSessionDetail.title;
+    else if (pathname === '/admin/sessions') title = t.pages.adminSessions.title;
+    else if (pathname === '/admin/qa/bulk') title = t.pages.adminQABulk.title;
+    else if (pathname.startsWith('/admin/qa/')) title = t.pages.adminQANew.title;
+    else if (pathname === '/admin/drafts') title = t.pages.adminDrafts.title;
+    else if (pathname === '/admin/settings') title = t.pages.adminSettings.title;
+    else if (pathname !== '/') title = `${t.common.notFoundTitle} — ${t.brand.name}`;
+
+    document.title = title;
+  }, [pathname, t]);
+
+  return null;
+}
+
 export function App() {
   return (
     <LanguageProvider>
@@ -134,6 +167,7 @@ export function App() {
         <AdminDataProvider>
           <BrowserRouter>
             <ScrollToTop />
+            <DocumentTitleSync />
             <Suspense fallback={<RouteLoadingFallback />}>
               <Routes>
                 {/* Public Routes */}

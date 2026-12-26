@@ -21,6 +21,7 @@ import {
   parseYouTubeVideoId,
 } from '../../utils/format';
 import { AnswerCard } from '../../components/AnswerCard';
+import { FormattedText } from '../../components/FormattedText';
 import { YouTubePlayer } from '../../components/YouTubePlayer';
 import type { Answer, Category, Session } from '../../types';
 
@@ -50,6 +51,12 @@ export function SamadhanDetailPage() {
   const contextSession = contextAnswer
     ? sessions.find((s) => s.id === contextAnswer.sessionId)
     : undefined;
+
+  // Reset video playback state whenever navigating to a different answer
+  useEffect(() => {
+    setPlaybackKey(0);
+    setAutoplayRequested(false);
+  }, [id]);
 
   // Always fetch detail when either the answer OR its linked session is missing from context
   useEffect(() => {
@@ -96,8 +103,8 @@ export function SamadhanDetailPage() {
   // Related Questions: up to 3 published answers, prioritizing same category
   const relatedAnswers = useMemo(() => {
     if (!answer) return [];
-    if (fetchedDetail?.related && fetchedDetail.related.length > 0) {
-      return fetchedDetail.related;
+    if (activeFetchedDetail?.related && activeFetchedDetail.related.length > 0) {
+      return activeFetchedDetail.related;
     }
     const others = answers.filter(
       (a) => a.status === 'published' && a.id !== answer.id
@@ -109,7 +116,7 @@ export function SamadhanDetailPage() {
       (a) => a.categoryId !== answer.categoryId
     );
     return [...sameCategory, ...differentCategory].slice(0, 3);
-  }, [answer, answers, fetchedDetail]);
+  }, [answer, answers, activeFetchedDetail]);
 
   if (!answer && (isLoadingPublic || isFetchingDetail)) {
     return (
@@ -381,9 +388,10 @@ export function SamadhanDetailPage() {
             )}
           </div>
 
-          <div className="mt-5 space-y-4 text-base leading-[1.7] text-brown sm:text-[1.0625rem]">
-            <p>{pickText(answer.answer)}</p>
-          </div>
+          <FormattedText
+            text={pickText(answer.answer)}
+            className="mt-5 text-base leading-[1.7] text-brown sm:text-[1.0625rem]"
+          />
 
           <p className="mt-7 border-t border-brown/10 pt-4 text-xs text-brown/65">
             {t.detail.editorialNote}

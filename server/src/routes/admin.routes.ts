@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { Router } from 'express';
 import mongoose from 'mongoose';
 import { MIN_SESSION_DATE } from '../config/env.js';
@@ -26,6 +27,7 @@ import {
 } from '../validators/schemas.js';
 import {
   escapeRegex,
+  isValidYouTubeVideoId,
   parseYouTubeVideoId,
   slugify,
 } from '../utils/helpers.js';
@@ -324,12 +326,14 @@ adminRouter.post('/sessions', async (req, res) => {
     );
   }
 
-  const youtubeVideoId =
-    parsed.youtubeVideoId || parseYouTubeVideoId(parsed.youtubeUrl);
+  const parsedFromUrl = parseYouTubeVideoId(parsed.youtubeUrl);
+  const youtubeVideoId = isValidYouTubeVideoId(parsed.youtubeVideoId)
+    ? parsed.youtubeVideoId.trim()
+    : parsedFromUrl;
   if (!youtubeVideoId) {
     throw new HttpError(
       400,
-      'Could not extract a valid YouTube video ID from youtubeUrl.',
+      'Could not extract a valid 11-character YouTube video ID from youtubeUrl.',
       'INVALID_YOUTUBE_URL'
     );
   }
@@ -338,7 +342,7 @@ adminRouter.post('/sessions', async (req, res) => {
   const ym = parsed.sessionDate.toISOString().slice(0, 7);
   const code =
     parsed.code ??
-    `SES-${ym}-${String(count + 1).padStart(2, '0')}-${Date.now().toString().slice(-3)}`;
+    `SES-${ym}-${String(count + 1).padStart(2, '0')}-${randomBytes(2).toString('hex').toUpperCase()}`;
 
   const created = await Session.create({
     code,
@@ -410,19 +414,28 @@ adminRouter.patch('/sessions/:id', async (req, res) => {
   if (parsed.description !== undefined) session.description = parsed.description;
 
   if (parsed.youtubeUrl !== undefined) {
-    const videoId =
-      parsed.youtubeVideoId || parseYouTubeVideoId(parsed.youtubeUrl);
+    const parsedFromUrl = parseYouTubeVideoId(parsed.youtubeUrl);
+    const videoId = isValidYouTubeVideoId(parsed.youtubeVideoId)
+      ? parsed.youtubeVideoId.trim()
+      : parsedFromUrl;
     if (!videoId) {
       throw new HttpError(
         400,
-        'Could not extract a valid YouTube video ID from youtubeUrl.',
+        'Could not extract a valid 11-character YouTube video ID from youtubeUrl.',
         'INVALID_YOUTUBE_URL'
       );
     }
     session.youtubeUrl = parsed.youtubeUrl;
     session.youtubeVideoId = videoId;
   } else if (parsed.youtubeVideoId !== undefined) {
-    session.youtubeVideoId = parsed.youtubeVideoId;
+    if (!isValidYouTubeVideoId(parsed.youtubeVideoId)) {
+      throw new HttpError(
+        400,
+        'Invalid YouTube video ID format.',
+        'INVALID_YOUTUBE_URL'
+      );
+    }
+    session.youtubeVideoId = parsed.youtubeVideoId.trim();
   }
 
   await session.save();
@@ -474,10 +487,18 @@ adminRouter.get('/answers', async (req, res) => {
   if (status && status !== 'all') {
     filter.status = status;
   }
-  if (sessionId && mongoose.Types.ObjectId.isValid(sessionId)) {
+  if (sessionId) {
+    if (!mongoose.Types.ObjectId.isValid(sessionId)) {
+      res.json({ items: [] });
+      return;
+    }
     filter.sessionId = new mongoose.Types.ObjectId(sessionId);
   }
-  if (categoryId && mongoose.Types.ObjectId.isValid(categoryId)) {
+  if (categoryId) {
+    if (!mongoose.Types.ObjectId.isValid(categoryId)) {
+      res.json({ items: [] });
+      return;
+    }
     filter.categoryId = new mongoose.Types.ObjectId(categoryId);
   }
 
@@ -593,9 +614,26 @@ adminRouter.post('/answers', async (req, res) => {
 adminRouter.post('/answers/bulk', async (req, res) => {
   const parsed = bulkCreateAnswersSchema.parse(req.body);
 
-  const sessionExists = await Session.exists({ _id: parsed.sessionId });
+  const distinctCategoryIds = Array.from(
+    new Set(parsed.items.map((item) => item.categoryId))
+  );
+  const [sessionExists, existingCategoryCount] = await Promise.all([
+    Session.exists({ _id: parsed.sessionId }),
+    Category.countDocuments({
+      _id: {
+        $in: distinctCategoryIds.map((cid) => new mongoose.Types.ObjectId(cid)),
+      },
+    }),
+  ]);
   if (!sessionExists) {
     throw new HttpError(400, 'Linked session does not exist', 'INVALID_SESSION');
+  }
+  if (existingCategoryCount !== distinctCategoryIds.length) {
+    throw new HttpError(
+      400,
+      'One or more selected categories do not exist',
+      'INVALID_CATEGORY'
+    );
   }
 
   const now = new Date();
@@ -651,6 +689,14 @@ adminRouter.patch('/answers/:id', async (req, res) => {
   const previousStatus = answerDoc.status;
   const nextStatus = parsed.status ?? answerDoc.status;
 
+  if (!nextQuestion.hi.trim() && !nextQuestion.en.trim()) {
+    throw new HttpError(
+      400,
+      'Question text is required in at least one language.',
+      'QUESTION_REQUIRED'
+    );
+  }
+
   if (nextStatus === 'published') {
     const isBilingualComplete =
       Boolean(nextQuestion.hi.trim()) &&
@@ -667,9 +713,17 @@ adminRouter.patch('/answers/:id', async (req, res) => {
   }
 
   if (parsed.sessionId !== undefined) {
+    const sessionExists = await Session.exists({ _id: parsed.sessionId });
+    if (!sessionExists) {
+      throw new HttpError(400, 'Linked session does not exist', 'INVALID_SESSION');
+    }
     answerDoc.sessionId = new mongoose.Types.ObjectId(parsed.sessionId);
   }
   if (parsed.categoryId !== undefined) {
+    const categoryExists = await Category.exists({ _id: parsed.categoryId });
+    if (!categoryExists) {
+      throw new HttpError(400, 'Selected category does not exist', 'INVALID_CATEGORY');
+    }
     answerDoc.categoryId = new mongoose.Types.ObjectId(parsed.categoryId);
   }
   answerDoc.question = nextQuestion;

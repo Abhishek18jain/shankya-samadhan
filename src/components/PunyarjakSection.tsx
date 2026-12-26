@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { User } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { useAdminData } from '../context/AdminDataContext';
@@ -6,11 +7,16 @@ import { useAdminData } from '../context/AdminDataContext';
  * Punyarjak (Website Patrons) Section — placed directly above the Footer.
  * Balanced 5-column x 2-row grid (10 slots) on desktop, 2-column grid on mobile.
  * Clean circular portrait placeholder (92px) with a thin 1.5px muted Saffron ring,
- * bold placeholder Name, and muted City below. No heavy card boxes, no donation amounts.
+ * bold Name, and muted City below. Graceful fallback if an external photo fails to load.
  */
 export function PunyarjakSection() {
   const { t, pickText } = useLanguage();
   const { punyarjaks } = useAdminData();
+  const [failedPhotoIds, setFailedPhotoIds] = useState<Record<string, boolean>>({});
+
+  if (punyarjaks.length === 0) {
+    return null;
+  }
 
   return (
     <section
@@ -39,6 +45,10 @@ export function PunyarjakSection() {
             const displayCity = patron.cityLocalized
               ? pickText(patron.cityLocalized)
               : patron.city;
+            const canShowPhoto =
+              Boolean(patron.photoUrl) &&
+              /^https?:\/\//i.test(patron.photoUrl) &&
+              !failedPhotoIds[patron.id];
 
             return (
               <div
@@ -47,12 +57,18 @@ export function PunyarjakSection() {
               >
                 {/* 92px circular portrait placeholder with thin 1.5px muted Saffron ring */}
                 <div className="flex h-[92px] w-[92px] items-center justify-center overflow-hidden rounded-full border-[1.5px] border-saffron/70 bg-surface">
-                  {patron.photoUrl ? (
+                  {canShowPhoto ? (
                     <img
                       src={patron.photoUrl}
                       alt={displayName}
                       loading="lazy"
                       decoding="async"
+                      onError={() =>
+                        setFailedPhotoIds((prev) => ({
+                          ...prev,
+                          [patron.id]: true,
+                        }))
+                      }
                       className="h-full w-full object-cover"
                     />
                   ) : (

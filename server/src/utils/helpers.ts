@@ -1,3 +1,5 @@
+import { randomInt } from 'node:crypto';
+
 const YOUTUBE_VIDEO_ID_REGEX = /^[a-zA-Z0-9_-]{11}$/;
 
 export function isValidYouTubeVideoId(
@@ -68,7 +70,7 @@ export function escapeRegex(text: string): string {
 
 export function generateSubmissionReferenceCode(): string {
   const year = new Date().getFullYear();
-  const suffix = Math.floor(1000 + Math.random() * 9000);
+  const suffix = randomInt(100000, 1000000);
   return `JS-${year}-${suffix}`;
 }
 

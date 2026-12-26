@@ -1,6 +1,9 @@
 import { Router } from 'express';
 import { requireAdmin } from '../middleware/requireAdmin.js';
-import { authLoginRateLimiter } from '../middleware/rateLimiters.js';
+import {
+  authLoginRateLimiter,
+  authPasswordRateLimiter,
+} from '../middleware/rateLimiters.js';
 import {
   getCurrentAdmin,
   loginAdmin,
@@ -15,4 +18,9 @@ authRouter.post('/login', authLoginRateLimiter, loginAdmin);
 authRouter.post('/logout', logoutAdmin);
 authRouter.get('/me', requireAdmin, getCurrentAdmin);
 authRouter.patch('/profile', requireAdmin, updateAdminProfile);
-authRouter.patch('/password', requireAdmin, updateAdminPassword);
+authRouter.patch(
+  '/password',
+  requireAdmin,
+  authPasswordRateLimiter,
+  updateAdminPassword
+);

@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -79,6 +80,10 @@ interface AdminDataContextValue {
   ) => Promise<{ referenceCode: string; submission: Submission }>;
   // Submissions
   getSubmissionById: (id: string) => Submission | undefined;
+  updateSubmission: (
+    id: string,
+    payload: { status?: SubmissionStatus; internalNote?: string }
+  ) => Promise<Submission>;
   updateSubmissionStatus: (
     id: string,
     status: SubmissionStatus
@@ -163,6 +168,10 @@ export function AdminDataProvider({ children }: { children: ReactNode }) {
   const [isLoadingAdmin, setIsLoadingAdmin] = useState(false);
   const [adminError, setAdminError] = useState<string | null>(null);
 
+  const isAuthenticatedRef = useRef(isAuthenticated);
+  isAuthenticatedRef.current = isAuthenticated;
+  const wasAuthenticatedRef = useRef(false);
+
   // Sync AdminProfile from authenticated user
   useEffect(() => {
     if (adminUser) {
@@ -187,8 +196,10 @@ export function AdminDataProvider({ children }: { children: ReactNode }) {
       if (homeRes.settings) {
         setSiteSettings(homeRes.settings);
       }
-      setSessions((prev) => (isAuthenticated ? prev : sessionsRes.items));
-      setAnswers((prev) => (isAuthenticated ? prev : homeRes.recentAnswers));
+      if (!isAuthenticatedRef.current) {
+        setSessions(sessionsRes.items);
+        setAnswers(homeRes.recentAnswers);
+      }
     } catch (err) {
       const message =
         err instanceof Error ? err.message : 'Failed to load public data';
@@ -196,10 +207,10 @@ export function AdminDataProvider({ children }: { children: ReactNode }) {
     } finally {
       setIsLoadingPublic(false);
     }
-  }, [isAuthenticated]);
+  }, []);
 
   const refreshAdminData = useCallback(async () => {
-    if (!isAuthenticated) return;
+    if (!isAuthenticatedRef.current) return;
     setIsLoadingAdmin(true);
     setAdminError(null);
     try {
@@ -234,22 +245,27 @@ export function AdminDataProvider({ children }: { children: ReactNode }) {
     } finally {
       setIsLoadingAdmin(false);
     }
-  }, [isAuthenticated]);
+  }, []);
 
-  // Load public data on startup
+  // Load public data once on startup
   useEffect(() => {
     void refreshPublicData();
   }, [refreshPublicData]);
 
-  // Load full admin data whenever authenticated; clear private submissions on logout
+  // Load full admin data whenever authenticated; clear private/draft data on logout
   useEffect(() => {
     if (isAuthenticated) {
+      wasAuthenticatedRef.current = true;
       void refreshAdminData();
-    } else {
+    } else if (wasAuthenticatedRef.current) {
+      wasAuthenticatedRef.current = false;
       setSubmissions([]);
       setAdminError(null);
+      setAnswers((prev) => prev.filter((a) => a.status === 'published'));
+      setSessions((prev) => prev.filter((s) => s.status === 'published'));
+      void refreshPublicData();
     }
-  }, [isAuthenticated, refreshAdminData]);
+  }, [isAuthenticated, refreshAdminData, refreshPublicData]);
 
   // --- Public Submission ---
   const submitPublicJigyasa = useCallback(
@@ -269,24 +285,33 @@ export function AdminDataProvider({ children }: { children: ReactNode }) {
     [submissions]
   );
 
-  const updateSubmissionStatus = useCallback(
-    async (id: string, status: SubmissionStatus) => {
-      const { submission } = await api.admin.updateSubmission(id, { status });
+  const updateSubmission = useCallback(
+    async (
+      id: string,
+      payload: { status?: SubmissionStatus; internalNote?: string }
+    ): Promise<Submission> => {
+      const { submission } = await api.admin.updateSubmission(id, payload);
       setSubmissions((prev) =>
         prev.map((sub) => (sub.id === id ? submission : sub))
       );
+      return submission;
     },
     []
   );
 
-  const updateSubmissionNote = useCallback(async (id: string, note: string) => {
-    const { submission } = await api.admin.updateSubmission(id, {
-      internalNote: note,
-    });
-    setSubmissions((prev) =>
-      prev.map((sub) => (sub.id === id ? submission : sub))
-    );
-  }, []);
+  const updateSubmissionStatus = useCallback(
+    async (id: string, status: SubmissionStatus) => {
+      await updateSubmission(id, { status });
+    },
+    [updateSubmission]
+  );
+
+  const updateSubmissionNote = useCallback(
+    async (id: string, note: string) => {
+      await updateSubmission(id, { internalNote: note });
+    },
+    [updateSubmission]
+  );
 
   // --- Sessions ---
   const getSessionById = useCallback(
@@ -512,6 +537,7 @@ export function AdminDataProvider({ children }: { children: ReactNode }) {
       refreshAdminData,
       submitPublicJigyasa,
       getSubmissionById,
+      updateSubmission,
       updateSubmissionStatus,
       updateSubmissionNote,
       getSessionById,
@@ -549,6 +575,7 @@ export function AdminDataProvider({ children }: { children: ReactNode }) {
       refreshAdminData,
       submitPublicJigyasa,
       getSubmissionById,
+      updateSubmission,
       updateSubmissionStatus,
       updateSubmissionNote,
       getSessionById,

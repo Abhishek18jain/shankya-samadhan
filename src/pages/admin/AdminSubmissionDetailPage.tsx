@@ -20,7 +20,15 @@ import { useAdminData } from '../../context/AdminDataContext';
 import { api, ApiError } from '../../services/api';
 import { StatusBadge } from '../../components/StatusBadge';
 import { formatDate } from '../../utils/format';
-import type { Submission } from '../../types';
+import type { Submission, SubmissionStatus } from '../../types';
+
+const SUBMISSION_STATUS_OPTIONS: SubmissionStatus[] = [
+  'pending',
+  'reviewed',
+  'shortlisted',
+  'answered',
+  'archived',
+];
 
 export function AdminSubmissionDetailPage() {
   const { id } = useParams();
@@ -28,7 +36,7 @@ export function AdminSubmissionDetailPage() {
   const {
     categories,
     getSubmissionById,
-    updateSubmissionStatus,
+    updateSubmission,
     updateSubmissionNote,
   } = useAdminData();
   const navigate = useNavigate();
@@ -142,18 +150,19 @@ export function AdminSubmissionDetailPage() {
     }
   };
 
-  const handleMarkAsReviewed = async () => {
+  const handleStatusChange = async (nextStatus: SubmissionStatus) => {
     setActionError('');
     setIsSaving(true);
     try {
-      await updateSubmissionNote(submission.id, noteText);
-      await updateSubmissionStatus(submission.id, 'reviewed');
+      const updated = await updateSubmission(submission.id, {
+        internalNote: noteText,
+        status: nextStatus,
+      });
       if (fetchedSubmission) {
-        setFetchedSubmission((prev) =>
-          prev ? { ...prev, internalNote: noteText, status: 'reviewed' } : prev
-        );
+        setFetchedSubmission(updated);
       }
-      setReviewedConfirmation(true);
+      setReviewedConfirmation(nextStatus === 'reviewed');
+      setNoteSaved(true);
     } catch (err) {
       setActionError(
         err instanceof ApiError
@@ -163,6 +172,10 @@ export function AdminSubmissionDetailPage() {
     } finally {
       setIsSaving(false);
     }
+  };
+
+  const handleMarkAsReviewed = async () => {
+    await handleStatusChange('reviewed');
   };
 
   const handleConvertToDraft = () => {
@@ -366,23 +379,44 @@ export function AdminSubmissionDetailPage() {
           </button>
         </div>
 
-        <button
-          type="button"
-          disabled={isSaving}
-          onClick={() => void handleMarkAsReviewed()}
-          className={`inline-flex items-center justify-center gap-2 rounded border px-5 py-2.5 text-sm font-semibold transition-colors disabled:opacity-60 ${
-            isReviewed
-              ? 'border-verified bg-verified text-surface hover:bg-verified/90'
-              : 'border-maroon bg-maroon text-surface hover:bg-maroon/90'
-          }`}
-        >
-          <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-          <span>
-            {isReviewed
-              ? t.admin.submissionDetail.alreadyReviewedButton
-              : t.admin.submissionDetail.markReviewedButton}
-          </span>
-        </button>
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+          <label className="sr-only" htmlFor="submission-status-select">
+            {t.admin.submissions.colStatus}
+          </label>
+          <select
+            id="submission-status-select"
+            value={submission.status}
+            disabled={isSaving}
+            onChange={(e) =>
+              void handleStatusChange(e.target.value as SubmissionStatus)
+            }
+            className="rounded border border-saffron/45 bg-cream px-3 py-2.5 text-sm font-semibold text-brown focus:border-maroon focus:bg-surface focus:outline-none disabled:opacity-60"
+          >
+            {SUBMISSION_STATUS_OPTIONS.map((st) => (
+              <option key={st} value={st}>
+                {t.admin.statuses[st]}
+              </option>
+            ))}
+          </select>
+
+          <button
+            type="button"
+            disabled={isSaving}
+            onClick={() => void handleMarkAsReviewed()}
+            className={`inline-flex items-center justify-center gap-2 rounded border px-5 py-2.5 text-sm font-semibold transition-colors disabled:opacity-60 ${
+              isReviewed
+                ? 'border-verified bg-verified text-surface hover:bg-verified/90'
+                : 'border-maroon bg-maroon text-surface hover:bg-maroon/90'
+            }`}
+          >
+            <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+            <span>
+              {isReviewed
+                ? t.admin.submissionDetail.alreadyReviewedButton
+                : t.admin.submissionDetail.markReviewedButton}
+            </span>
+          </button>
+        </div>
       </div>
     </div>
   );

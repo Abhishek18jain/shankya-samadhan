@@ -56,7 +56,7 @@ export function AdminDashboardPage() {
     return () => {
       active = false;
     };
-  }, [submissions.length, answers.length]);
+  }, []);
 
   const categoryMap = useMemo(
     () => new Map(categories.map((c) => [c.id, c])),
@@ -108,30 +108,33 @@ export function AdminDashboardPage() {
 
   // Combine recent submissions and recent editorial answers sorted by date descending
   const recentActivity = useMemo<ActivityItem[]>(() => {
-    const subItems: ActivityItem[] = submissions.map((s) => ({
+    const recentSubs = dashboardData?.recentSubmissions ?? submissions.slice(0, 5);
+    const recentAns = dashboardData?.recentAnswers ?? answers.slice(0, 5);
+
+    const subItems: ActivityItem[] = recentSubs.map((s) => ({
       key: `sub-${s.id}`,
       code: s.referenceCode,
       subject: s.question,
-      categoryId: s.category,
+      categoryId: s.category ?? s.categoryId,
       status: s.status,
       dateIso: s.submittedAt,
       to: `/admin/submissions/${s.id}`,
     }));
 
-    const answerItems: ActivityItem[] = answers.slice(0, 3).map((a) => ({
+    const answerItems: ActivityItem[] = recentAns.map((a) => ({
       key: `ans-${a.id}`,
-      code: a.id.toUpperCase(),
+      code: `QA-${a.id.slice(-6).toUpperCase()}`,
       subject: pickText(a.question),
       categoryId: a.categoryId,
       status: a.status,
       dateIso: a.updatedAt,
-      to: a.status === 'draft' ? '/admin/drafts' : `/samadhan/${a.id}`,
+      to: a.status === 'draft' ? `/admin/qa/${a.id}/edit` : `/samadhan/${a.id}`,
     }));
 
     return [...subItems, ...answerItems]
       .sort((a, b) => (a.dateIso < b.dateIso ? 1 : -1))
       .slice(0, 8);
-  }, [submissions, answers, pickText]);
+  }, [dashboardData, submissions, answers, pickText]);
 
   return (
     <div className="mx-auto w-full max-w-7xl space-y-7 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">

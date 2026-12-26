@@ -32,7 +32,7 @@ export const updatePasswordSchema = z.object({
   currentPassword: z.string().min(1, 'Current password is required'),
   newPassword: z
     .string()
-    .min(6, 'New password must be at least 6 characters')
+    .min(8, 'New password must be at least 8 characters')
     .max(128),
 });
 
@@ -183,13 +183,30 @@ export const updateCategorySchema = z.object({
   displayOrder: z.number().int().min(0).optional(),
 });
 
+const safeHttpUrlSchema = z
+  .string()
+  .trim()
+  .max(1000)
+  .refine(
+    (val) => {
+      if (!val) return true;
+      try {
+        const parsed = new URL(val);
+        return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+      } catch {
+        return false;
+      }
+    },
+    { message: 'Photo URL must be a valid http:// or https:// URL' }
+  );
+
 // --- Punyarjak (Patrons) Schemas ---
 export const createPunyarjakSchema = z.object({
   name: z.string().trim().min(1, 'Patron name is required').max(150),
   city: z.string().trim().min(1, 'Patron city is required').max(150),
   nameLocalized: bilingualOptionalSchema.optional(),
   cityLocalized: bilingualOptionalSchema.optional(),
-  photoUrl: z.string().trim().max(1000).optional().default(''),
+  photoUrl: safeHttpUrlSchema.optional().default(''),
   displayOrder: z.number().int().min(0).optional(),
 });
 

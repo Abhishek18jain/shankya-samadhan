@@ -303,28 +303,50 @@ publicRouter.get('/answers', async (req, res) => {
 
   if (q) {
     const tokens = q.split(/\s+/).filter(Boolean).slice(0, 8);
-    const fullRegex = new RegExp(escapeRegex(q), 'i');
-    const matchingSessions = await Session.find({
-      status: 'published',
-      $or: [{ 'title.hi': fullRegex }, { 'title.en': fullRegex }],
-    })
-      .select('_id')
-      .lean();
-    const matchingSessionIds = matchingSessions.map((s) => s._id);
+    const tokenRegexes = tokens.map((token) => new RegExp(escapeRegex(token), 'i'));
 
-    for (const token of tokens) {
-      const tokenRegex = new RegExp(escapeRegex(token), 'i');
-      const tokenOr: Record<string, unknown>[] = [
+    const [matchingSessions, matchingCategories] = await Promise.all([
+      Session.find({
+        $and: tokenRegexes.map((rx) => ({
+          $or: [{ 'title.hi': rx }, { 'title.en': rx }],
+        })),
+      })
+        .select('_id')
+        .lean(),
+      Category.find({
+        $and: tokenRegexes.map((rx) => ({
+          $or: [{ 'name.hi': rx }, { 'name.en': rx }],
+        })),
+      })
+        .select('_id')
+        .lean(),
+    ]);
+
+    const matchingSessionIds = matchingSessions.map((s) => s._id);
+    const matchingCategoryIds = matchingCategories.map((c) => c._id);
+
+    const textTokenConditions = tokenRegexes.map((tokenRegex) => ({
+      $or: [
         { 'question.hi': tokenRegex },
         { 'question.en': tokenRegex },
         { 'answer.hi': tokenRegex },
         { 'answer.en': tokenRegex },
-      ];
-      if (matchingSessionIds.length > 0 && tokens.length === 1) {
-        tokenOr.push({ sessionId: { $in: matchingSessionIds } });
-      }
-      conditions.push({ $or: tokenOr });
+      ],
+    }));
+
+    const searchOr: Record<string, unknown>[] = [
+      textTokenConditions.length === 1
+        ? textTokenConditions[0]
+        : { $and: textTokenConditions },
+    ];
+    if (matchingSessionIds.length > 0) {
+      searchOr.push({ sessionId: { $in: matchingSessionIds } });
     }
+    if (matchingCategoryIds.length > 0) {
+      searchOr.push({ categoryId: { $in: matchingCategoryIds } });
+    }
+
+    conditions.push(searchOr.length === 1 ? searchOr[0] : { $or: searchOr });
   }
 
   const filter =
@@ -431,25 +453,46 @@ publicRouter.post(
       }
     }
 
-    // Generate unique reference code (retry on unlikely collision)
-    let referenceCode = generateSubmissionReferenceCode();
+    // Generate unique reference code and safely retry on unlikely concurrent E11000 collision
+    let created = null;
     for (let attempt = 0; attempt < 5; attempt += 1) {
-      const exists = await Submission.exists({ referenceCode });
-      if (!exists) break;
-      referenceCode = generateSubmissionReferenceCode();
+      const referenceCode = generateSubmissionReferenceCode();
+      try {
+        created = await Submission.create({
+          referenceCode,
+          name: parsed.name,
+          address: parsed.address,
+          ...(parsed.categoryId ? { categoryId: parsed.categoryId } : {}),
+          question: parsed.question,
+          phone: parsed.phone || undefined,
+          email: parsed.email || undefined,
+          status: 'pending',
+          submittedAt: new Date(),
+        });
+        break;
+      } catch (err) {
+        const mongoErr = err as {
+          code?: number;
+          keyPattern?: Record<string, unknown>;
+        };
+        if (
+          mongoErr?.code === 11000 &&
+          mongoErr.keyPattern?.referenceCode &&
+          attempt < 4
+        ) {
+          continue;
+        }
+        throw err;
+      }
     }
 
-    const created = await Submission.create({
-      referenceCode,
-      name: parsed.name,
-      address: parsed.address,
-      ...(parsed.categoryId ? { categoryId: parsed.categoryId } : {}),
-      question: parsed.question,
-      phone: parsed.phone || undefined,
-      email: parsed.email || undefined,
-      status: 'pending',
-      submittedAt: new Date(),
-    });
+    if (!created) {
+      throw new HttpError(
+        500,
+        'Unable to generate a unique reference code. Please try again.',
+        'REFERENCE_CODE_GENERATION_FAILED'
+      );
+    }
 
     res.status(201).json({
       referenceCode: created.referenceCode,

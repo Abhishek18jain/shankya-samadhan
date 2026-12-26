@@ -12,21 +12,53 @@ import {
 
 const COOKIE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 
+function isLocalHttpRequest(req: Request): boolean {
+  const host = (req.hostname || req.headers.host || '').toLowerCase();
+  return (
+    host === 'localhost' ||
+    host.startsWith('localhost:') ||
+    host === '127.0.0.1' ||
+    host.startsWith('127.0.0.1:')
+  );
+}
+
 function getAuthCookieOptions(req: Request) {
   const forwardedProto = req.headers['x-forwarded-proto'];
   const isHttpsRequest =
     req.secure ||
     forwardedProto === 'https' ||
     (Array.isArray(forwardedProto) && forwardedProto.includes('https'));
-  const isCrossSiteHttps =
-    env.isProduction || Boolean(process.env.RENDER) || isHttpsRequest;
+
+  // Never set Secure/SameSite=None on plain local HTTP requests (browsers reject Secure cookies on HTTP)
+  const isHostedHttps =
+    isHttpsRequest ||
+    ((env.isProduction || Boolean(process.env.RENDER) || Boolean(process.env.VERCEL)) &&
+      !isLocalHttpRequest(req));
 
   return {
     httpOnly: true,
-    sameSite: isCrossSiteHttps ? ('none' as const) : ('lax' as const),
-    secure: isCrossSiteHttps,
+    sameSite: isHostedHttps ? ('none' as const) : ('lax' as const),
+    secure: isHostedHttps,
     path: '/',
   };
+}
+
+function signAdminToken(admin: {
+  _id: unknown;
+  email: string;
+  role: 'admin';
+  tokenVersion?: number;
+}): string {
+  return jwt.sign(
+    {
+      sub: String(admin._id),
+      email: admin.email,
+      role: admin.role,
+      tv: admin.tokenVersion ?? 0,
+    },
+    env.jwtSecret,
+    { expiresIn: '7d' }
+  );
 }
 
 /**
@@ -62,15 +94,7 @@ export async function loginAdmin(req: Request, res: Response): Promise<void> {
     throw new HttpError(401, 'Invalid email or password', 'INVALID_CREDENTIALS');
   }
 
-  const token = jwt.sign(
-    {
-      sub: String(admin._id),
-      email: admin.email,
-      role: admin.role,
-    },
-    env.jwtSecret,
-    { expiresIn: '7d' }
-  );
+  const token = signAdminToken(admin);
 
   res.cookie(AUTH_COOKIE_NAME, token, {
     ...getAuthCookieOptions(req),
@@ -123,6 +147,13 @@ export async function updateAdminProfile(
     throw new HttpError(404, 'Admin account not found', 'NOT_FOUND');
   }
 
+  // Re-issue cookie so JWT email claim remains in sync
+  const refreshedToken = signAdminToken(admin);
+  res.cookie(AUTH_COOKIE_NAME, refreshedToken, {
+    ...getAuthCookieOptions(req),
+    maxAge: COOKIE_MAX_AGE_MS,
+  });
+
   res.status(200).json({
     admin: {
       id: String(admin._id),
@@ -160,7 +191,16 @@ export async function updateAdminPassword(
   }
 
   admin.passwordHash = await bcrypt.hash(parsed.newPassword, 12);
+  admin.tokenVersion = (admin.tokenVersion ?? 0) + 1;
+  admin.passwordChangedAt = new Date();
   await admin.save();
+
+  // Re-issue a fresh session cookie for this browser while invalidating all older tokens
+  const refreshedToken = signAdminToken(admin);
+  res.cookie(AUTH_COOKIE_NAME, refreshedToken, {
+    ...getAuthCookieOptions(req),
+    maxAge: COOKIE_MAX_AGE_MS,
+  });
 
   res.status(200).json({ success: true });
 }

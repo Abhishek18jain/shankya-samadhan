@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { AlertCircle, Eye, EyeOff, Loader2 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
@@ -13,9 +13,13 @@ interface LoginLocationState {
 
 export function AdminLoginPage() {
   const { t, language } = useLanguage();
-  const { isAuthenticated, isLoading, login } = useAuth();
+  const { isAuthenticated, isLoading, login, ensureSessionChecked } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+
+  useEffect(() => {
+    ensureSessionChecked();
+  }, [ensureSessionChecked]);
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -44,9 +48,15 @@ export function AdminLoginPage() {
     if (isSubmitting) return;
 
     const nextErrors: { email?: string; password?: string } = {};
+    const trimmedEmail = email.trim();
 
-    if (!email.trim()) {
+    if (!trimmedEmail) {
       nextErrors.email = t.admin.login.errors.usernameRequired;
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      nextErrors.email =
+        language === 'hi'
+          ? 'कृपया एक मान्य ईमेल पता दर्ज करें।'
+          : 'Please enter a valid email address.';
     }
     if (!password) {
       nextErrors.password = t.admin.login.errors.passwordRequired;

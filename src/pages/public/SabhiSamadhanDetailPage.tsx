@@ -20,6 +20,7 @@ import {
   isValidYouTubeVideoId,
   parseYouTubeVideoId,
 } from '../../utils/format';
+import { FormattedText } from '../../components/FormattedText';
 import type { Answer, Session } from '../../types';
 
 const QUESTIONS_PAGE_SIZE = 20;
@@ -477,15 +478,14 @@ export function SabhiSamadhanDetailPage() {
                       </p>
 
                       {answerText ? (
-                        <div
-                          className={`mt-2 whitespace-pre-line text-sm text-brown sm:text-base ${
+                        <FormattedText
+                          text={answerText}
+                          className={`mt-2 text-sm text-brown sm:text-base ${
                             language === 'hi'
                               ? 'leading-[1.75]'
                               : 'leading-relaxed'
                           }`}
-                        >
-                          {answerText}
-                        </div>
+                        />
                       ) : (
                         <p className="mt-2 text-sm italic text-brown/65">
                           {t.sabhiSamadhan.detail.unansweredFallback}

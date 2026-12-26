@@ -1,6 +1,7 @@
 import type { NextFunction, Request, Response } from 'express';
 import mongoose from 'mongoose';
 import { ZodError } from 'zod';
+import { env } from '../config/env.js';
 
 export class HttpError extends Error {
   statusCode: number;
@@ -42,6 +43,19 @@ export function errorHandler(
     return;
   }
 
+  // Handle malformed JSON request bodies gracefully as 400
+  const bodyParseErr = err as { status?: number; type?: string };
+  if (
+    err instanceof SyntaxError &&
+    (bodyParseErr.status === 400 || bodyParseErr.type === 'entity.parse.failed')
+  ) {
+    res.status(400).json({
+      error: 'Invalid JSON payload',
+      code: 'INVALID_JSON',
+    });
+    return;
+  }
+
   if (err instanceof ZodError) {
     res.status(400).json({
       error: 'Validation failed',
@@ -53,9 +67,9 @@ export function errorHandler(
 
   if (err instanceof mongoose.Error.ValidationError) {
     res.status(400).json({
-      error: err.message,
+      error: env.isProduction ? 'Validation failed' : err.message,
       code: 'MONGOOSE_VALIDATION_ERROR',
-      details: err.errors,
+      ...(!env.isProduction ? { details: err.errors } : {}),
     });
     return;
   }
@@ -73,7 +87,9 @@ export function errorHandler(
     res.status(409).json({
       error: 'A record with that unique value already exists.',
       code: 'DUPLICATE_KEY',
-      details: mongoErr.keyPattern,
+      ...(!env.isProduction && mongoErr.keyPattern
+        ? { details: mongoErr.keyPattern }
+        : {}),
     });
     return;
   }

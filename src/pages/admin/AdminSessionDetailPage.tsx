@@ -1,26 +1,63 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
   Calendar,
   Clock,
   Layers,
+  Loader2,
   Pencil,
   Plus,
   Video,
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useAdminData } from '../../context/AdminDataContext';
+import { api } from '../../services/api';
 import { StatusBadge } from '../../components/StatusBadge';
 import { YouTubeThumbnailPreview } from '../../components/YouTubeThumbnailPreview';
 import { formatDate, formatTimestamp } from '../../utils/format';
+import type { Answer, Session } from '../../types';
 
 export function AdminSessionDetailPage() {
   const { id } = useParams();
   const { language, pickText } = useLanguage();
-  const { getSessionById, answers, categories } = useAdminData();
+  const { getSessionById, answers, categories, isLoadingAdmin } = useAdminData();
 
-  const session = id ? getSessionById(id) : undefined;
+  const contextSession = id ? getSessionById(id) : undefined;
+  const [fetchedDetail, setFetchedDetail] = useState<{
+    session: Session;
+    answers: Answer[];
+  } | null>(null);
+  const [isFetching, setIsFetching] = useState(false);
+
+  useEffect(() => {
+    if (!id || contextSession) {
+      setFetchedDetail(null);
+      return;
+    }
+    let active = true;
+    setIsFetching(true);
+    api.admin
+      .getSessionById(id)
+      .then((res) => {
+        if (active) setFetchedDetail(res);
+      })
+      .catch(() => {
+        if (active) setFetchedDetail(null);
+      })
+      .finally(() => {
+        if (active) setIsFetching(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [id, contextSession]);
+
+  const session =
+    contextSession ??
+    (fetchedDetail && fetchedDetail.session.id === id
+      ? fetchedDetail.session
+      : undefined);
 
   const categoryMap = useMemo(
     () => new Map(categories.map((c) => [c.id, c])),
@@ -29,10 +66,31 @@ export function AdminSessionDetailPage() {
 
   const linkedAnswers = useMemo(() => {
     if (!session) return [];
-    return answers
-      .filter((a) => a.sessionId === session.id)
-      .sort((a, b) => a.startTime - b.startTime);
-  }, [answers, session]);
+    const fromContext = answers.filter((a) => a.sessionId === session.id);
+    const source =
+      fromContext.length > 0
+        ? fromContext
+        : fetchedDetail && fetchedDetail.session.id === session.id
+          ? fetchedDetail.answers
+          : [];
+    return [...source].sort((a, b) => a.startTime - b.startTime);
+  }, [answers, session, fetchedDetail]);
+
+  if (!session && (isLoadingAdmin || isFetching)) {
+    return (
+      <div className="mx-auto flex max-w-4xl justify-center px-4 py-14 sm:px-6">
+        <div className="inline-flex items-center gap-2.5 rounded-lg border border-saffron/30 bg-surface px-5 py-3 text-sm font-medium text-brown">
+          <Loader2
+            className="h-4 w-4 animate-spin text-maroon"
+            aria-hidden="true"
+          />
+          <span>
+            {language === 'hi' ? 'सत्र विवरण लोड हो रहा है...' : 'Loading session...'}
+          </span>
+        </div>
+      </div>
+    );
+  }
 
   if (!session) {
     return (

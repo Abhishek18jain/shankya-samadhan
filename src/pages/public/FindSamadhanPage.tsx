@@ -50,21 +50,24 @@ export function FindSamadhanPage() {
   const { categories, sessions } = useAdminData();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const initialQuery = searchParams.get('q') ?? '';
-  const initialSession = searchParams.get('sessionId') ?? '';
-  const initialDateFrom = searchParams.get('dateFrom') ?? '';
-  const initialDateTo = searchParams.get('dateTo') ?? '';
-  const initialSort: SortOrder =
+  const urlQ = searchParams.get('q') ?? '';
+  const urlCategory = searchParams.get('category') ?? '';
+  const urlSession = searchParams.get('sessionId') ?? '';
+  const urlDateFrom = searchParams.get('dateFrom') ?? '';
+  const urlDateTo = searchParams.get('dateTo') ?? '';
+  const urlSort: SortOrder =
     searchParams.get('sort') === 'oldest' ? 'oldest' : 'newest';
 
-  const [searchInput, setSearchInput] = useState(initialQuery);
-  const [selectedSession, setSelectedSession] = useState(initialSession);
-  const [dateFrom, setDateFrom] = useState(initialDateFrom);
-  const [dateTo, setDateTo] = useState(initialDateTo);
-  const [sortOrder, setSortOrder] = useState<SortOrder>(initialSort);
+  const [searchInput, setSearchInput] = useState(urlQ);
+  const [appliedQuery, setAppliedQuery] = useState(urlQ.trim());
+  const [selectedCategory, setSelectedCategory] = useState(urlCategory);
+  const [selectedSession, setSelectedSession] = useState(urlSession);
+  const [dateFrom, setDateFrom] = useState(urlDateFrom);
+  const [dateTo, setDateTo] = useState(urlDateTo);
+  const [sortOrder, setSortOrder] = useState<SortOrder>(urlSort);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
-  // Debounce search input to prevent unnecessary API requests while typing
+  // Debounce typing to prevent unnecessary API requests
   const debouncedSearch = useDebounce(searchInput.trim(), 350);
 
   // Server-backed paginated state
@@ -83,39 +86,80 @@ export function FindSamadhanPage() {
   const activeControllerRef = useRef<AbortController | null>(null);
   const isFetchingRef = useRef(false);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
+  const lastWrittenSearchRef = useRef(searchParams.toString());
 
   const categoryMap = useMemo(
     () => new Map(categories.map((c) => [c.id, c])),
     [categories]
   );
 
-  // Sync external URL navigation (e.g. clicking search from Homepage) into local controls
-  const urlQ = searchParams.get('q') ?? '';
+  // Apply debounced search input when the user stops typing
   useEffect(() => {
-    setSearchInput((prev) => (prev.trim() === urlQ ? prev : urlQ));
-  }, [urlQ]);
+    setAppliedQuery(debouncedSearch);
+  }, [debouncedSearch]);
 
-  // Keep URL query params synchronized with active filters
+  // Sync external URL navigation (e.g., Homepage topic pills or browser Back/Forward)
+  useEffect(() => {
+    const currentStr = searchParams.toString();
+    if (currentStr === lastWrittenSearchRef.current) return;
+    lastWrittenSearchRef.current = currentStr;
+
+    setSearchInput(urlQ);
+    setAppliedQuery(urlQ.trim());
+    setSelectedCategory(urlCategory);
+    setSelectedSession(urlSession);
+    setDateFrom(urlDateFrom);
+    setDateTo(urlDateTo);
+    setSortOrder(urlSort);
+  }, [
+    searchParams,
+    urlQ,
+    urlCategory,
+    urlSession,
+    urlDateFrom,
+    urlDateTo,
+    urlSort,
+  ]);
+
+  // Keep URL query params synchronized with committed filters without clobbering external navigations
   useEffect(() => {
     const nextParams = new URLSearchParams();
-    if (debouncedSearch) nextParams.set('q', debouncedSearch);
+    if (appliedQuery) nextParams.set('q', appliedQuery);
+    if (selectedCategory) nextParams.set('category', selectedCategory);
     if (selectedSession) nextParams.set('sessionId', selectedSession);
     if (dateFrom) nextParams.set('dateFrom', dateFrom);
     if (dateTo) nextParams.set('dateTo', dateTo);
     if (sortOrder !== 'newest') nextParams.set('sort', sortOrder);
 
-    if (nextParams.toString() !== searchParams.toString()) {
+    const nextStr = nextParams.toString();
+    if (nextStr !== lastWrittenSearchRef.current) {
+      lastWrittenSearchRef.current = nextStr;
       setSearchParams(nextParams, { replace: true });
     }
   }, [
-    debouncedSearch,
+    appliedQuery,
+    selectedCategory,
     selectedSession,
     dateFrom,
     dateTo,
     sortOrder,
-    searchParams,
     setSearchParams,
   ]);
+
+  // Escape key & scroll lock for mobile filter drawer
+  useEffect(() => {
+    if (!mobileFiltersOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileFiltersOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [mobileFiltersOpen]);
 
   const fetchBatch = useCallback(
     async (targetPage: number, mode: 'replace' | 'append') => {
@@ -145,7 +189,8 @@ export function FindSamadhanPage() {
       try {
         const res = await api.public.getAnswers(
           {
-            q: debouncedSearch || undefined,
+            q: appliedQuery || undefined,
+            category: selectedCategory || undefined,
             sessionId: selectedSession || undefined,
             dateFrom: dateFrom || undefined,
             dateTo: dateTo || undefined,
@@ -204,7 +249,8 @@ export function FindSamadhanPage() {
       }
     },
     [
-      debouncedSearch,
+      appliedQuery,
+      selectedCategory,
       selectedSession,
       dateFrom,
       dateTo,
@@ -258,6 +304,7 @@ export function FindSamadhanPage() {
   ]);
 
   const activeFilterCount =
+    (selectedCategory ? 1 : 0) +
     (selectedSession ? 1 : 0) +
     (dateFrom ? 1 : 0) +
     (dateTo ? 1 : 0) +
@@ -265,19 +312,24 @@ export function FindSamadhanPage() {
 
   const handleSearchSubmit = (e: FormEvent) => {
     e.preventDefault();
-    // Immediate fetch if user pressed Enter before debounce timer elapsed
+    // Apply immediately when user submits before the debounce timer elapses
     const trimmed = searchInput.trim();
-    if (trimmed === debouncedSearch) {
+    if (trimmed !== appliedQuery) {
+      setAppliedQuery(trimmed);
+    } else {
       setRetryCounter((c) => c + 1);
     }
   };
 
   const handleClearFilters = () => {
     setSearchInput('');
+    setAppliedQuery('');
+    setSelectedCategory('');
     setSelectedSession('');
     setDateFrom('');
     setDateTo('');
     setSortOrder('newest');
+    lastWrittenSearchRef.current = '';
     setSearchParams({}, { replace: true });
   };
 
@@ -317,6 +369,31 @@ export function FindSamadhanPage() {
           </option>
         </select>
       </div>
+
+      {/* Category Dropdown */}
+      {categories.length > 0 && (
+        <div className="border-t border-brown/10 pt-5">
+          <label
+            htmlFor="samadhan-category-filter"
+            className="block text-xs font-bold uppercase tracking-wider text-maroon"
+          >
+            {t.samadhan.categoryLabel}
+          </label>
+          <select
+            id="samadhan-category-filter"
+            value={selectedCategory}
+            onChange={(e) => setSelectedCategory(e.target.value)}
+            className="mt-2.5 block w-full rounded border border-saffron/40 bg-cream/60 px-3 py-2 text-sm leading-normal text-brown focus:border-maroon focus:bg-surface focus:outline-none"
+          >
+            <option value="">{t.samadhan.allCategories}</option>
+            {categories.map((cat) => (
+              <option key={cat.id} value={cat.id}>
+                {pickText(cat.name)}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
 
       {/* Session Dropdown (Oct 2026 onward) */}
       <div className="border-t border-brown/10 pt-5">
@@ -536,14 +613,14 @@ export function FindSamadhanPage() {
                   {total === 1
                     ? t.samadhan.resultsSingular
                     : t.samadhan.resultsPlural}
-                  {debouncedSearch && (
+                  {appliedQuery && (
                     <span className="ml-1.5 text-brown/65">
-                      — &ldquo;{debouncedSearch}&rdquo;
+                      — &ldquo;{appliedQuery}&rdquo;
                     </span>
                   )}
                 </p>
 
-                {(activeFilterCount > 0 || debouncedSearch) && (
+                {(activeFilterCount > 0 || appliedQuery) && (
                   <button
                     type="button"
                     onClick={handleClearFilters}
@@ -576,15 +653,15 @@ export function FindSamadhanPage() {
                 <div className="mt-7 flex flex-col items-center justify-center gap-3 sm:flex-row">
                   <Link
                     to={
-                      debouncedSearch
-                        ? `/submit?q=${encodeURIComponent(debouncedSearch)}`
+                      appliedQuery
+                        ? `/submit?q=${encodeURIComponent(appliedQuery)}`
                         : '/submit'
                     }
                     className="inline-flex items-center justify-center rounded border border-maroon bg-maroon px-5 py-2.5 text-sm font-semibold text-surface transition-colors hover:bg-maroon/90"
                   >
                     {t.samadhan.emptySubmitCta}
                   </Link>
-                  {(activeFilterCount > 0 || debouncedSearch) && (
+                  {(activeFilterCount > 0 || appliedQuery) && (
                     <button
                       type="button"
                       onClick={handleClearFilters}

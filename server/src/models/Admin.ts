@@ -5,6 +5,8 @@ export interface IAdmin extends Document {
   passwordHash: string;
   displayName: string;
   role: 'admin';
+  tokenVersion: number;
+  passwordChangedAt?: Date;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -34,6 +36,14 @@ const AdminSchema = new Schema<IAdmin>(
       enum: ['admin'],
       default: 'admin',
       required: true,
+    },
+    tokenVersion: {
+      type: Number,
+      default: 0,
+      required: true,
+    },
+    passwordChangedAt: {
+      type: Date,
     },
   },
   { timestamps: true }

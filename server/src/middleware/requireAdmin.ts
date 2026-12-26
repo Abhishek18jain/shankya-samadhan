@@ -7,6 +7,7 @@ interface JwtAdminPayload {
   sub: string;
   email: string;
   role: 'admin';
+  tv?: number;
 }
 
 export async function requireAdmin(
@@ -47,6 +48,16 @@ export async function requireAdmin(
       res.status(403).json({
         error: 'Admin privileges required',
         code: 'FORBIDDEN',
+      });
+      return;
+    }
+
+    const tokenVersion = decoded.tv ?? 0;
+    const currentVersion = admin.tokenVersion ?? 0;
+    if (tokenVersion !== currentVersion) {
+      res.status(401).json({
+        error: 'Session has expired due to a password change. Please sign in again.',
+        code: 'TOKEN_REVOKED',
       });
       return;
     }

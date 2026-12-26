@@ -48,10 +48,20 @@ export function SubmitJigyasaPage() {
       nextErrors.fullName = t.submit.errors.fullNameRequired;
     } else if (trimmedName.length < 2) {
       nextErrors.fullName = t.submit.errors.fullNameShort;
+    } else if (trimmedName.length > 150) {
+      nextErrors.fullName =
+        language === 'hi'
+          ? 'नाम अधिकतम 150 अक्षरों का हो सकता है।'
+          : 'Full name cannot exceed 150 characters.';
     }
 
-    if (!trimmedAddress) {
+    if (!trimmedAddress || trimmedAddress.length < 2) {
       nextErrors.address = t.submit.errors.addressRequired;
+    } else if (trimmedAddress.length > 250) {
+      nextErrors.address =
+        language === 'hi'
+          ? 'पता अधिकतम 250 अक्षरों का हो सकता है।'
+          : 'Address cannot exceed 250 characters.';
     }
 
     if (!trimmedQuestion) {
@@ -205,6 +215,7 @@ export function SubmitJigyasaPage() {
                   name="fullName"
                   type="text"
                   autoComplete="name"
+                  maxLength={150}
                   required
                   value={values.fullName}
                   onChange={(e) => handleChange('fullName', e.target.value)}
@@ -242,6 +253,7 @@ export function SubmitJigyasaPage() {
                   name="address"
                   type="text"
                   autoComplete="address-level2"
+                  maxLength={250}
                   required
                   value={values.address}
                   onChange={(e) => handleChange('address', e.target.value)}

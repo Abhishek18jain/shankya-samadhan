@@ -13,7 +13,7 @@ export function SubmitSuccessPage() {
 
   const state = (location.state as SuccessLocationState | null) ?? null;
   const referenceId =
-    state?.referenceId ?? searchParams.get('ref') ?? 'JS-2026-1042';
+    state?.referenceId?.trim() || searchParams.get('ref')?.trim() || null;
 
   return (
     <section className="bg-cream py-12 sm:py-16">
@@ -36,15 +36,17 @@ export function SubmitSuccessPage() {
             {t.submitSuccess.subtitle}
           </p>
 
-          {/* Reference ID Pill */}
-          <div className="mt-6 inline-flex flex-col items-center gap-1 rounded-lg border border-saffron/45 bg-cream px-6 py-3">
-            <span className="text-xs font-medium text-brown/70">
-              {t.submitSuccess.referenceLabel}
-            </span>
-            <span className="font-['Inter'] text-lg font-bold tracking-wide text-maroon">
-              {referenceId}
-            </span>
-          </div>
+          {/* Reference ID Pill (only rendered when a real reference code is present) */}
+          {referenceId && (
+            <div className="mt-6 inline-flex flex-col items-center gap-1 rounded-lg border border-saffron/45 bg-cream px-6 py-3">
+              <span className="text-xs font-medium text-brown/70">
+                {t.submitSuccess.referenceLabel}
+              </span>
+              <span className="font-['Inter'] text-lg font-bold tracking-wide text-maroon">
+                {referenceId}
+              </span>
+            </div>
+          )}
 
           {/* Brief "What Happens Next" Box */}
           <div className="mt-8 rounded-lg border border-saffron/25 bg-cream/70 p-5 text-left">

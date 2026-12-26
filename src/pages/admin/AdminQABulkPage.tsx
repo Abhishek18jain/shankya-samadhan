@@ -125,9 +125,19 @@ export function AdminQABulkPage() {
         return;
       }
 
+      const resolvedCategoryId = row.categoryId || defaultCatId;
+      if (!resolvedCategoryId) {
+        setErrorBanner(
+          language === 'hi'
+            ? `पंक्ति ${num}: कृपया एक श्रेणी चुनें।`
+            : `Row ${num}: Please select a category.`
+        );
+        return;
+      }
+
       validItems.push({
         sessionId,
-        categoryId: row.categoryId || defaultCatId,
+        categoryId: resolvedCategoryId,
         question: {
           en: row.questionEn.trim(),
           hi: row.questionHi.trim(),

@@ -8,6 +8,7 @@ import {
 } from 'react-router-dom';
 import {
   AlertCircle,
+  ArrowLeft,
   Bold,
   Check,
   CheckCircle2,
@@ -16,20 +17,24 @@ import {
   History,
   List,
   ListOrdered,
+  Loader2,
   Save,
   Send,
   X,
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useAdminData } from '../../context/AdminDataContext';
-import { ApiError } from '../../services/api';
+import { api, ApiError } from '../../services/api';
+import { FormattedText } from '../../components/FormattedText';
 import { StatusBadge } from '../../components/StatusBadge';
 import {
   formatDate,
   formatTimestamp,
   parseTimestampToSeconds,
 } from '../../utils/format';
-import type { Language, Submission } from '../../types';
+import type { Answer, Language, Submission } from '../../types';
+
+const DEVANAGARI_REGEX = /[\u0900-\u097F]/;
 
 interface QANewLocationState {
   fromSubmission?: Submission;
@@ -50,11 +55,45 @@ export function AdminQAEditorPage() {
     getAnswerById,
     createAnswer,
     updateAnswer,
+    isLoadingAdmin,
   } = useAdminData();
 
-  const existing = id ? getAnswerById(id) : undefined;
+  const contextExisting = id ? getAnswerById(id) : undefined;
+  const [fetchedExisting, setFetchedExisting] = useState<Answer | null>(null);
+  const [isFetchingExisting, setIsFetchingExisting] = useState(false);
+
+  useEffect(() => {
+    if (!id || contextExisting) {
+      setFetchedExisting(null);
+      return;
+    }
+    let active = true;
+    setIsFetchingExisting(true);
+    api.admin
+      .getAnswerById(id)
+      .then((res) => {
+        if (active) setFetchedExisting(res.answer);
+      })
+      .catch(() => {
+        if (active) setFetchedExisting(null);
+      })
+      .finally(() => {
+        if (active) setIsFetchingExisting(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [id, contextExisting]);
+
+  const existing =
+    contextExisting ??
+    (fetchedExisting?.id === id ? fetchedExisting : undefined);
+
   const routeState = (location.state as QANewLocationState | null) ?? null;
   const fromSubmission = routeState?.fromSubmission;
+  const isHindiSubmission = Boolean(
+    fromSubmission?.question && DEVANAGARI_REGEX.test(fromSubmission.question)
+  );
   const prefillSessionId = searchParams.get('sessionId') ?? '';
 
   const [sessionId, setSessionId] = useState(
@@ -66,11 +105,17 @@ export function AdminQAEditorPage() {
       categories[0]?.id ??
       ''
   );
-  const [activeTab, setActiveTab] = useState<Language>(language);
-  const [questionEn, setQuestionEn] = useState(
-    existing?.question.en ?? fromSubmission?.question ?? ''
+  const [activeTab, setActiveTab] = useState<Language>(
+    fromSubmission ? (isHindiSubmission ? 'hi' : 'en') : language
   );
-  const [questionHi, setQuestionHi] = useState(existing?.question.hi ?? '');
+  const [questionEn, setQuestionEn] = useState(
+    existing?.question.en ??
+      (fromSubmission && !isHindiSubmission ? fromSubmission.question : '')
+  );
+  const [questionHi, setQuestionHi] = useState(
+    existing?.question.hi ??
+      (fromSubmission && isHindiSubmission ? fromSubmission.question : '')
+  );
   const [answerEn, setAnswerEn] = useState(existing?.answer.en ?? '');
   const [answerHi, setAnswerHi] = useState(existing?.answer.hi ?? '');
   const [startStr, setStartStr] = useState(
@@ -113,8 +158,84 @@ export function AdminQAEditorPage() {
       setAnswerHi(existing.answer.hi);
       setStartStr(formatTimestamp(existing.startTime));
       setEndStr(formatTimestamp(existing.endTime));
+      setErrors({});
+      setFeedback(null);
+    } else if (!id) {
+      // Reset cleanly when navigating from edit mode to new Q&A mode
+      setSessionId(prefillSessionId || sessions[0]?.id || '');
+      setCategoryId(fromSubmission?.category || categories[0]?.id || '');
+      setActiveTab(fromSubmission ? (isHindiSubmission ? 'hi' : 'en') : language);
+      setQuestionEn(
+        fromSubmission && !isHindiSubmission ? fromSubmission.question : ''
+      );
+      setQuestionHi(
+        fromSubmission && isHindiSubmission ? fromSubmission.question : ''
+      );
+      setAnswerEn('');
+      setAnswerHi('');
+      setStartStr('00:00');
+      setEndStr('02:00');
+      setChangeNote('');
+      setErrors({});
+      setFeedback(null);
     }
-  }, [existing?.id]);
+  }, [existing, id]);
+
+  // Escape key & scroll lock for Preview Modal
+  useEffect(() => {
+    if (!previewOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setPreviewOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [previewOpen]);
+
+  if (isEditMode && !existing && (isLoadingAdmin || isFetchingExisting)) {
+    return (
+      <div className="mx-auto flex max-w-4xl justify-center px-4 py-14 sm:px-6">
+        <div className="inline-flex items-center gap-2.5 rounded-lg border border-saffron/30 bg-surface px-5 py-3 text-sm font-medium text-brown">
+          <Loader2
+            className="h-4 w-4 animate-spin text-maroon"
+            aria-hidden="true"
+          />
+          <span>
+            {language === 'hi'
+              ? 'प्रश्नोत्तर लोड हो रहा है...'
+              : 'Loading Q&A entry...'}
+          </span>
+        </div>
+      </div>
+    );
+  }
+
+  if (isEditMode && !existing) {
+    return (
+      <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6">
+        <div className="rounded-lg border border-saffron/30 bg-surface p-8 text-center">
+          <h2 className="text-xl font-bold text-maroon">
+            {language === 'hi'
+              ? 'प्रश्नोत्तर उपलब्ध नहीं है'
+              : 'Q&A Entry Not Found'}
+          </h2>
+          <Link
+            to="/admin/drafts"
+            className="mt-5 inline-flex items-center gap-1.5 rounded border border-maroon bg-maroon px-5 py-2 text-sm font-semibold text-surface hover:bg-maroon/90"
+          >
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            <span>
+              {language === 'hi' ? 'प्रारूप संग्रह पर लौटें' : 'Back to Drafts'}
+            </span>
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   const enComplete = Boolean(questionEn.trim() && answerEn.trim());
   const hiComplete = Boolean(questionHi.trim() && answerHi.trim());
@@ -860,11 +981,15 @@ export function AdminQAEditorPage() {
                 </p>
               )}
 
-              <div className="mt-4 border-t border-brown/10 pt-4 text-sm leading-[1.7] text-brown whitespace-pre-line">
-                {(activeTab === 'hi' ? answerHi : answerEn) ||
-                  answerEn ||
-                  answerHi ||
-                  '(No written answer entered yet.)'}
+              <div className="mt-4 border-t border-brown/10 pt-4 text-sm leading-[1.7] text-brown">
+                <FormattedText
+                  text={
+                    (activeTab === 'hi' ? answerHi : answerEn) ||
+                    answerEn ||
+                    answerHi ||
+                    '(No written answer entered yet.)'
+                  }
+                />
               </div>
             </div>
 
