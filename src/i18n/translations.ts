@@ -24,6 +24,7 @@ export interface TranslationDictionary {
     home: string;
     submitJigyasa: string;
     findSamadhan: string;
+    sabhiSamadhan: string;
     about: string;
     contact: string;
     openMenu: string;
@@ -313,6 +314,47 @@ export interface TranslationDictionary {
     notFoundText: string;
     backToSamadhan: string;
   };
+  sabhiSamadhan: {
+    title: string;
+    subtitle: string;
+    totalSessionsSingular: string;
+    totalSessionsPlural: string;
+    questionSingular: string;
+    questionPlural: string;
+    noQuestionsCount: string;
+    openSessionCta: string;
+    loadingSessions: string;
+    emptyTitle: string;
+    emptyDescription: string;
+    errorTitle: string;
+    errorDescription: string;
+    retryButton: string;
+    previousPage: string;
+    nextPage: string;
+    pageOf: string;
+    detail: {
+      breadcrumbRoot: string;
+      backToList: string;
+      sessionDateLabel: string;
+      questionsCountLabel: string;
+      watchFullVideo: string;
+      questionHeadingPrefix: string;
+      answerHeading: string;
+      unansweredFallback: string;
+      watchClipLink: string;
+      loadingSession: string;
+      loadMoreQuestions: string;
+      loadingMoreQuestions: string;
+      allQuestionsLoadedPrefix: string;
+      allQuestionsLoadedSuffix: string;
+      emptyQuestionsTitle: string;
+      emptyQuestionsDescription: string;
+      notFoundTitle: string;
+      notFoundDescription: string;
+      errorTitle: string;
+      errorDescription: string;
+    };
+  };
   pages: {
     home: { title: string; description: string };
     about: { title: string; description: string };
@@ -320,6 +362,8 @@ export interface TranslationDictionary {
     submitSuccess: { title: string; description: string };
     samadhan: { title: string; description: string };
     samadhanDetail: { title: string; description: string };
+    sabhiSamadhan: { title: string; description: string };
+    sabhiSamadhanDetail: { title: string; description: string };
     adminLogin: { title: string; description: string };
     adminDashboard: { title: string; description: string };
     adminSubmissions: { title: string; description: string };
@@ -355,6 +399,7 @@ export const translations: Record<Language, TranslationDictionary> = {
       home: 'मुख्य पृष्ठ',
       submitJigyasa: 'जिज्ञासा भेजें',
       findSamadhan: 'समाधान खोजें',
+      sabhiSamadhan: 'सभी समाधान',
       about: 'परिचय',
       contact: 'संपर्क',
       openMenu: 'मेनू खोलें',
@@ -700,6 +745,54 @@ export const translations: Record<Language, TranslationDictionary> = {
         'आप जिस प्रश्नोत्तर प्रविष्टि को देखना चाहते हैं, वह अभी प्रकाशित नहीं है या उपलब्ध नहीं है।',
       backToSamadhan: 'सभी समाधानों पर लौटें',
     },
+    sabhiSamadhan: {
+      title: 'सभी समाधान',
+      subtitle:
+        'अब तक प्रकाशित सभी जिज्ञासा समाधान सत्रों एवं उनसे जुड़े संपूर्ण प्रश्नोत्तरों का सुव्यवस्थित संग्रह।',
+      totalSessionsSingular: 'प्रकाशित सत्र',
+      totalSessionsPlural: 'प्रकाशित सत्र',
+      questionSingular: 'प्रश्न',
+      questionPlural: 'प्रश्न',
+      noQuestionsCount: '0 प्रश्न',
+      openSessionCta: 'समाधान पढ़ें →',
+      loadingSessions: 'प्रकाशित सत्र लोड हो रहे हैं...',
+      emptyTitle: 'अभी कोई प्रकाशित सत्र उपलब्ध नहीं है',
+      emptyDescription:
+        'जैसे ही नए जिज्ञासा समाधान सत्र प्रकाशित होंगे, वे तिथि के क्रम में यहाँ प्रदर्शित होंगे।',
+      errorTitle: 'सत्र सूची लोड करने में अस्थायी त्रुटि हुई',
+      errorDescription:
+        'प्रकाशित सत्रों की सूची प्राप्त नहीं हो सकी। कृपया पुनः प्रयास करें।',
+      retryButton: 'पुनः प्रयास करें',
+      previousPage: 'पिछला',
+      nextPage: 'अगला',
+      pageOf: 'पृष्ठ',
+      detail: {
+        breadcrumbRoot: 'सभी समाधान',
+        backToList: 'सभी समाधान पर लौटें',
+        sessionDateLabel: 'सत्र तिथि',
+        questionsCountLabel: 'संबद्ध प्रश्नोत्तर',
+        watchFullVideo: 'सत्र वीडियो यूट्यूब पर देखें',
+        questionHeadingPrefix: 'प्रश्न',
+        answerHeading: 'उत्तर',
+        unansweredFallback:
+          'इस प्रश्न का लिखित उत्तर अभी प्रकाशित नहीं हुआ है।',
+        watchClipLink: 'वीडियो अंश देखें',
+        loadingSession: 'सत्र एवं प्रश्नोत्तर लोड हो रहे हैं...',
+        loadMoreQuestions: 'और प्रश्न लोड करें',
+        loadingMoreQuestions: 'अतिरिक्त प्रश्न लोड हो रहे हैं...',
+        allQuestionsLoadedPrefix: 'इस सत्र के सभी',
+        allQuestionsLoadedSuffix: 'प्रश्नोत्तर प्रदर्शित हो चुके हैं।',
+        emptyQuestionsTitle: 'इस सत्र के लिए अभी कोई प्रकाशित प्रश्नोत्तर नहीं है',
+        emptyQuestionsDescription:
+          'इस सत्र से जुड़े प्रश्न और उत्तर संपादकीय सत्यापन के पश्चात यहाँ प्रदर्शित किए जाएँगे।',
+        notFoundTitle: 'यह जिज्ञासा समाधान सत्र उपलब्ध नहीं है',
+        notFoundDescription:
+          'अनुरोधित सत्र अभी प्रकाशित नहीं है या इस संग्रह में उपलब्ध नहीं है।',
+        errorTitle: 'सत्र विवरण लोड करने में त्रुटि हुई',
+        errorDescription:
+          'इस सत्र के प्रश्नोत्तर प्राप्त करने में अस्थायी समस्या आई। कृपया पुनः प्रयास करें।',
+      },
+    },
     pages: {
       home: {
         title: 'जिज्ञासा समाधान — मुख्य पृष्ठ',
@@ -730,6 +823,16 @@ export const translations: Record<Language, TranslationDictionary> = {
         title: 'समाधान विवरण',
         description:
           'सत्यापित द्विभाषी उत्तर, समय-चिह्नित वीडियो संदर्भ एवं संशोधन इतिहास।',
+      },
+      sabhiSamadhan: {
+        title: 'सभी समाधान — सत्र संग्रह',
+        description:
+          'सभी प्रकाशित जिज्ञासा समाधान सत्रों की तिथि-क्रमानुसार सूची।',
+      },
+      sabhiSamadhanDetail: {
+        title: 'सत्र समाधान विवरण',
+        description:
+          'चयनित जिज्ञासा समाधान सत्र के सभी प्रकाशित प्रश्न एवं उनके उत्तर।',
       },
       adminLogin: {
         title: 'संपादकीय प्रशासन लॉगिन',
@@ -812,6 +915,7 @@ export const translations: Record<Language, TranslationDictionary> = {
       home: 'Home',
       submitJigyasa: 'Submit Jigyasa',
       findSamadhan: 'Find Samadhan',
+      sabhiSamadhan: 'Sabhi Samadhan',
       about: 'About',
       contact: 'Contact',
       openMenu: 'Open navigation menu',
@@ -1158,6 +1262,54 @@ export const translations: Record<Language, TranslationDictionary> = {
         'The requested verified answer could not be found or has not been published yet.',
       backToSamadhan: 'Back to Find Samadhan',
     },
+    sabhiSamadhan: {
+      title: 'Sabhi Samadhan',
+      subtitle:
+        'Browse all published Jigyasa Samadhan sessions and read every verified question and answer from each session.',
+      totalSessionsSingular: 'published session',
+      totalSessionsPlural: 'published sessions',
+      questionSingular: 'Question',
+      questionPlural: 'Questions',
+      noQuestionsCount: '0 Questions',
+      openSessionCta: 'View Samadhan →',
+      loadingSessions: 'Loading published sessions...',
+      emptyTitle: 'No published sessions available yet',
+      emptyDescription:
+        'Once Jigyasa Samadhan sessions are published, they will appear here sorted newest first.',
+      errorTitle: 'Unable to load published sessions right now',
+      errorDescription:
+        'A temporary error occurred while fetching sessions. Please try again.',
+      retryButton: 'Retry',
+      previousPage: 'Previous',
+      nextPage: 'Next',
+      pageOf: 'Page',
+      detail: {
+        breadcrumbRoot: 'Sabhi Samadhan',
+        backToList: 'Back to Sabhi Samadhan',
+        sessionDateLabel: 'Session Date',
+        questionsCountLabel: 'Questions & Answers',
+        watchFullVideo: 'Watch Session on YouTube',
+        questionHeadingPrefix: 'Question',
+        answerHeading: 'Answer',
+        unansweredFallback:
+          'The written answer for this question is not yet available.',
+        watchClipLink: 'Watch Clip',
+        loadingSession: 'Loading session and questions...',
+        loadMoreQuestions: 'Load More Questions',
+        loadingMoreQuestions: 'Loading more questions...',
+        allQuestionsLoadedPrefix: 'All',
+        allQuestionsLoadedSuffix: 'questions & answers for this session loaded.',
+        emptyQuestionsTitle: 'No published questions for this session yet',
+        emptyQuestionsDescription:
+          'Questions and answers associated with this session will appear here once editorially verified and published.',
+        notFoundTitle: 'Session Not Found',
+        notFoundDescription:
+          'The requested Jigyasa Samadhan session could not be found or has not been published yet.',
+        errorTitle: 'Unable to load session details',
+        errorDescription:
+          'A temporary issue occurred while fetching questions for this session. Please try again.',
+      },
+    },
     pages: {
       home: {
         title: 'Jigyasa Samadhan — Home',
@@ -1188,6 +1340,16 @@ export const translations: Record<Language, TranslationDictionary> = {
         title: 'Samadhan Detail',
         description:
           'Verified bilingual answer with timestamped YouTube session reference and revision log.',
+      },
+      sabhiSamadhan: {
+        title: 'Sabhi Samadhan — All Sessions',
+        description:
+          'Chronological archive of all published Jigyasa Samadhan video sessions.',
+      },
+      sabhiSamadhanDetail: {
+        title: 'Session Samadhan Details',
+        description:
+          'Complete list of published questions and answers for the selected Jigyasa Samadhan session.',
       },
       adminLogin: {
         title: 'Editorial Admin Login',

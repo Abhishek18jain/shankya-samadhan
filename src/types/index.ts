@@ -28,6 +28,8 @@ export interface Session {
   description?: string;
   notes?: BilingualText;
   createdAt: string;
+  linkedQACount?: number;
+  questionCount?: number;
 }
 
 export type AnswerStatus = 'draft' | 'published';

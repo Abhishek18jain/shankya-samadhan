@@ -35,6 +35,16 @@ const SamadhanDetailPage = lazy(() =>
     default: m.SamadhanDetailPage,
   }))
 );
+const SabhiSamadhanPage = lazy(() =>
+  import('./pages/public/SabhiSamadhanPage').then((m) => ({
+    default: m.SabhiSamadhanPage,
+  }))
+);
+const SabhiSamadhanDetailPage = lazy(() =>
+  import('./pages/public/SabhiSamadhanDetailPage').then((m) => ({
+    default: m.SabhiSamadhanDetailPage,
+  }))
+);
 const NotFoundPage = lazy(() =>
   import('./pages/public/NotFoundPage').then((m) => ({
     default: m.NotFoundPage,
@@ -139,6 +149,14 @@ export function App() {
                   <Route
                     path="/samadhan/:id"
                     element={<SamadhanDetailPage />}
+                  />
+                  <Route
+                    path="/sabhi-samadhan"
+                    element={<SabhiSamadhanPage />}
+                  />
+                  <Route
+                    path="/sabhi-samadhan/:id"
+                    element={<SabhiSamadhanDetailPage />}
                   />
                   <Route path="*" element={<NotFoundPage />} />
                 </Route>

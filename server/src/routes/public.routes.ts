@@ -63,27 +63,151 @@ publicRouter.get('/categories', async (_req, res) => {
 
 /**
  * GET /api/v1/public/sessions
- * Returns published sessions plus any session referenced by at least one published answer,
- * so published answers always resolve their YouTube session metadata publicly.
+ * Returns published sessions (plus any session referenced by at least one published answer),
+ * sorted newest first, with published question counts (single aggregation, no N+1) and optional pagination.
  */
-publicRouter.get('/sessions', async (_req, res) => {
-  const publishedAnswerSessionIds = await Answer.distinct('sessionId', {
-    status: 'published',
-  });
+publicRouter.get('/sessions', async (req, res) => {
+  const hasPagination =
+    req.query.page !== undefined || req.query.limit !== undefined;
+  const page = Math.max(
+    1,
+    Number.parseInt(String(req.query.page ?? '1'), 10) || 1
+  );
+  const limit = Math.min(
+    50,
+    Math.max(1, Number.parseInt(String(req.query.limit ?? '12'), 10) || 12)
+  );
 
-  const sessions = await Session.find({
+  // Single aggregation to get published question counts per session (avoids N+1 queries)
+  const publishedCounts = await Answer.aggregate<{
+    _id: mongoose.Types.ObjectId;
+    count: number;
+  }>([
+    { $match: { status: 'published' } },
+    { $group: { _id: '$sessionId', count: { $sum: 1 } } },
+  ]);
+
+  const countMap = new Map(
+    publishedCounts.map((row) => [String(row._id), row.count])
+  );
+  const publishedAnswerSessionIds = publishedCounts.map((row) => row._id);
+
+  const filter = {
     $or: [
       { status: 'published' },
       ...(publishedAnswerSessionIds.length > 0
         ? [{ _id: { $in: publishedAnswerSessionIds } }]
         : []),
     ],
-  })
-    .sort({ sessionDate: -1 })
-    .lean();
+  };
+
+  const sortOrder: Record<string, 1 | -1> = {
+    sessionDate: -1,
+    createdAt: -1,
+    _id: -1,
+  };
+
+  if (hasPagination) {
+    const [sessions, total] = await Promise.all([
+      Session.find(filter)
+        .sort(sortOrder)
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .lean(),
+      Session.countDocuments(filter),
+    ]);
+
+    const totalPages = Math.max(1, Math.ceil(total / limit));
+    const hasMore = page * limit < total;
+
+    res.json({
+      items: sessions.map((s) =>
+        serializeSession(s, countMap.get(String(s._id)) ?? 0)
+      ),
+      total,
+      page,
+      limit,
+      totalPages,
+      hasMore,
+    });
+    return;
+  }
+
+  const sessions = await Session.find(filter).sort(sortOrder).lean();
+  const total = sessions.length;
 
   res.json({
-    items: sessions.map((s) => serializeSession(s)),
+    items: sessions.map((s) =>
+      serializeSession(s, countMap.get(String(s._id)) ?? 0)
+    ),
+    total,
+    page: 1,
+    limit: total || limit,
+    totalPages: 1,
+    hasMore: false,
+  });
+});
+
+/**
+ * GET /api/v1/public/sessions/:id
+ * Returns a single publicly visible session and its published Q&As (strictly scoped to this sessionId),
+ * ordered chronologically within the session, with optional pagination.
+ */
+publicRouter.get('/sessions/:id', async (req, res) => {
+  const id = String(req.params.id);
+  if (!mongoose.Types.ObjectId.isValid(id)) {
+    throw new HttpError(404, 'Published session not found', 'SESSION_NOT_FOUND');
+  }
+
+  const sessionObjectId = new mongoose.Types.ObjectId(id);
+  const hasPagination =
+    req.query.page !== undefined || req.query.limit !== undefined;
+  const page = Math.max(
+    1,
+    Number.parseInt(String(req.query.page ?? '1'), 10) || 1
+  );
+  const limit = Math.min(
+    100,
+    Math.max(1, Number.parseInt(String(req.query.limit ?? '20'), 10) || 20)
+  );
+
+  const answerFilter = {
+    sessionId: sessionObjectId,
+    status: 'published',
+  };
+
+  const answersQuery = Answer.find(answerFilter).sort({
+    startTimeSec: 1,
+    createdAt: 1,
+    _id: 1,
+  });
+
+  if (hasPagination) {
+    answersQuery.skip((page - 1) * limit).limit(limit);
+  }
+
+  const [sessionDoc, publishedAnswers, total] = await Promise.all([
+    Session.findById(sessionObjectId).lean(),
+    answersQuery.lean(),
+    Answer.countDocuments(answerFilter),
+  ]);
+
+  if (!sessionDoc || (sessionDoc.status !== 'published' && total === 0)) {
+    throw new HttpError(404, 'Published session not found', 'SESSION_NOT_FOUND');
+  }
+
+  const effectiveLimit = hasPagination ? limit : total || limit;
+  const totalPages = hasPagination ? Math.max(1, Math.ceil(total / limit)) : 1;
+  const hasMore = hasPagination ? page * limit < total : false;
+
+  res.json({
+    session: serializeSession(sessionDoc, total),
+    items: publishedAnswers.map((a) => serializeAnswer(a)),
+    total,
+    page: hasPagination ? page : 1,
+    limit: effectiveLimit,
+    totalPages,
+    hasMore,
   });
 });
 

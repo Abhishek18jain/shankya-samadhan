@@ -42,7 +42,9 @@ export function serializeSession(
       d.createdAt instanceof Date
         ? d.createdAt.toISOString()
         : String(d.createdAt ?? ''),
-    ...(linkedQACount !== undefined ? { linkedQACount } : {}),
+    ...(linkedQACount !== undefined
+      ? { linkedQACount, questionCount: linkedQACount }
+      : {}),
   };
 }
 

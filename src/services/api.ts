@@ -141,6 +141,25 @@ export interface PublicHomeResponse {
   settings: SiteSettings | null;
 }
 
+export interface PaginatedSessionsResponse {
+  items: Session[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+  hasMore: boolean;
+}
+
+export interface PublicSessionDetailResponse {
+  session: Session;
+  items: Answer[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+  hasMore: boolean;
+}
+
 export interface PublicAnswerDetailResponse {
   answer: Answer;
   session: Session | null;
@@ -177,8 +196,33 @@ export const api = {
     getCategories: () =>
       request<{ items: Category[] }>('/public/categories'),
 
-    getSessions: () =>
-      request<{ items: Session[] }>('/public/sessions'),
+    getSessions: (
+      params?: {
+        page?: number;
+        limit?: number;
+      },
+      options?: { signal?: AbortSignal }
+    ) =>
+      request<PaginatedSessionsResponse>('/public/sessions', {
+        query: params,
+        signal: options?.signal,
+      }),
+
+    getSessionById: (
+      id: string,
+      params?: {
+        page?: number;
+        limit?: number;
+      },
+      options?: { signal?: AbortSignal }
+    ) =>
+      request<PublicSessionDetailResponse>(
+        `/public/sessions/${encodeURIComponent(id)}`,
+        {
+          query: params,
+          signal: options?.signal,
+        }
+      ),
 
     getAnswers: (
       params?: {

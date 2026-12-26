@@ -15,6 +15,7 @@ export function PublicLayout() {
     { label: t.nav.home, to: '/', end: true },
     { label: t.nav.submitJigyasa, to: '/submit', end: false },
     { label: t.nav.findSamadhan, to: '/samadhan', end: false },
+    { label: t.nav.sabhiSamadhan, to: '/sabhi-samadhan', end: false },
     { label: t.nav.about, to: '/about', end: true },
   ];
 
@@ -40,10 +41,10 @@ export function PublicLayout() {
             <BrandMark compact={false} />
           </Link>
 
-          {/* Center: 5 Navigation Links (Desktop) */}
+          {/* Center: Navigation Links (Desktop) */}
           <nav
             aria-label="Primary navigation"
-            className="hidden items-center gap-7 lg:flex"
+            className="hidden items-center gap-5 lg:flex xl:gap-7"
           >
             {navItems.map((item) => (
               <NavLink
@@ -51,7 +52,7 @@ export function PublicLayout() {
                 to={item.to}
                 end={item.end}
                 className={({ isActive }) =>
-                  `relative py-1 text-sm font-medium transition-colors ${
+                  `relative whitespace-nowrap py-1 text-sm font-medium transition-colors ${
                     isActive
                       ? 'text-maroon font-semibold after:absolute after:bottom-0 after:left-0 after:right-0 after:h-0.5 after:bg-maroon'
                       : 'text-brown/85 hover:text-maroon'
@@ -67,7 +68,7 @@ export function PublicLayout() {
                 e.preventDefault();
                 handleContactClick();
               }}
-              className="py-1 text-sm font-medium text-brown/85 transition-colors hover:text-maroon"
+              className="whitespace-nowrap py-1 text-sm font-medium text-brown/85 transition-colors hover:text-maroon"
             >
               {t.nav.contact}
             </a>

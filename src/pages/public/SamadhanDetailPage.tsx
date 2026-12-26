@@ -307,10 +307,64 @@ export function SamadhanDetailPage() {
           </div>
         </div>
 
+        {/* Prominent Video Explanation Callout above Answer Section */}
+        {directYouTubeUrl && (
+          <div className="mt-8 flex flex-col items-start justify-between gap-4 rounded-lg border border-saffron/40 border-l-4 border-l-maroon bg-surface px-5 py-4 sm:flex-row sm:items-center sm:px-6 sm:py-5">
+            <div className="flex items-start gap-3.5 sm:items-center">
+              <span
+                className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-saffron/25 bg-cream sm:mt-0"
+                aria-hidden="true"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  className="h-6 w-6"
+                  fill="none"
+                  xmlns="http://www.w3.org/2000/svg"
+                >
+                  <path
+                    d="M23.498 6.186a2.997 2.997 0 0 0-2.11-2.12C19.526 3.5 12 3.5 12 3.5s-7.526 0-9.388.566a2.997 2.997 0 0 0-2.11 2.12C0 8.055 0 12 0 12s0 3.945.502 5.814a2.997 2.997 0 0 0 2.11 2.12C4.474 20.5 12 20.5 12 20.5s7.526 0 9.388-.566a2.997 2.997 0 0 0 2.11-2.12C24 15.945 24 12 24 12s0-3.945-.502-5.814Z"
+                    fill="#FF0000"
+                  />
+                  <path
+                    d="M9.6 15.568V8.432L15.818 12 9.6 15.568Z"
+                    fill="#FFFFFF"
+                  />
+                </svg>
+              </span>
+
+              <h2
+                className={`text-base font-bold text-maroon sm:text-lg ${
+                  language === 'hi' ? 'leading-[1.55]' : 'leading-snug'
+                }`}
+              >
+                {language === 'hi'
+                  ? 'बेहतर जवाब और पूरी जानकारी के लिए वीडियो देखें।'
+                  : 'Watch the video for a better understanding and complete explanation.'}
+              </h2>
+            </div>
+
+            <a
+              href={directYouTubeUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex w-full shrink-0 items-center justify-center gap-2 rounded border border-maroon bg-maroon px-4 py-2.5 text-sm font-semibold text-surface transition-colors hover:bg-maroon/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-maroon/40 focus-visible:ring-offset-2 sm:w-auto"
+            >
+              <Play className="h-4 w-4 fill-current" aria-hidden="true" />
+              <span>{language === 'hi' ? 'वीडियो देखें' : 'Watch Video'}</span>
+              <ExternalLink
+                className="h-3.5 w-3.5 opacity-85"
+                aria-hidden="true"
+              />
+            </a>
+          </div>
+        )}
+
         {/* Verified Written Answer Card */}
         <section
           aria-labelledby="written-answer-heading"
-          className="mt-8 rounded-lg border border-saffron/30 bg-surface p-6 sm:p-9"
+          className={`${
+            directYouTubeUrl ? 'mt-5' : 'mt-8'
+          } rounded-lg border border-saffron/30 bg-surface p-6 sm:p-9`}
         >
           <div className="flex items-center justify-between gap-3 border-b border-brown/10 pb-4">
             <h2
