@@ -1,14 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet } from 'react-router-dom';
-import { Clock, Mail, MapPin, Menu, Phone, X } from 'lucide-react';
+import { Menu, X } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
-import { useAdminData } from '../context/AdminDataContext';
 import { BrandMark } from '../components/BrandMark';
+import { Footer } from '../components/Footer';
 import { LanguageSwitcher } from '../components/LanguageSwitcher';
 
 export function PublicLayout() {
-  const { t, pickText } = useLanguage();
-  const { siteSettings } = useAdminData();
+  const { t } = useLanguage();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
@@ -172,94 +171,8 @@ export function PublicLayout() {
         <Outlet />
       </main>
 
-      {/* 3-Column Institutional Footer */}
-      <footer
-        id="contact"
-        className="border-t border-saffron/30 bg-surface text-brown"
-      >
-        <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 gap-10 md:grid-cols-3">
-            {/* Column 1: Brand Mission */}
-            <div>
-              <BrandMark compact />
-              <p className="mt-4 text-sm text-brown/80">
-                {pickText(siteSettings.footerNote)}
-              </p>
-            </div>
-
-            {/* Column 2: Navigation */}
-            <div>
-              <h2 className="text-sm font-semibold uppercase tracking-wider text-maroon">
-                {t.footer.navigationHeading}
-              </h2>
-              <ul className="mt-4 space-y-2.5 text-sm">
-                {navItems.map((item) => (
-                  <li key={item.to}>
-                    <Link
-                      to={item.to}
-                      className="text-brown/85 transition-colors hover:text-maroon"
-                    >
-                      {item.label}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            {/* Column 3: Contact Placeholder */}
-            <div>
-              <h2 className="text-sm font-semibold uppercase tracking-wider text-maroon">
-                {t.footer.contactHeading}
-              </h2>
-              <ul className="mt-4 space-y-3 text-sm text-brown/85">
-                <li className="flex items-start gap-2.5">
-                  <MapPin
-                    className="mt-0.5 h-4 w-4 shrink-0 text-saffron"
-                    aria-hidden="true"
-                  />
-                  <span>{siteSettings.contactAddress}</span>
-                </li>
-                <li className="flex items-start gap-2.5">
-                  <Mail
-                    className="mt-0.5 h-4 w-4 shrink-0 text-saffron"
-                    aria-hidden="true"
-                  />
-                  <span className="font-['Inter']">
-                    {siteSettings.contactEmail}
-                  </span>
-                </li>
-                <li className="flex items-start gap-2.5">
-                  <Phone
-                    className="mt-0.5 h-4 w-4 shrink-0 text-saffron"
-                    aria-hidden="true"
-                  />
-                  <span>{siteSettings.contactPhone}</span>
-                </li>
-                <li className="flex items-start gap-2.5">
-                  <Clock
-                    className="mt-0.5 h-4 w-4 shrink-0 text-saffron"
-                    aria-hidden="true"
-                  />
-                  <span>{siteSettings.contactHours}</span>
-                </li>
-              </ul>
-            </div>
-          </div>
-        </div>
-
-        {/* Bottom Legal Bar with subtle Admin Login */}
-        <div className="border-t border-brown/10 bg-cream/60">
-          <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 px-4 py-4 text-xs text-brown/70 sm:flex-row sm:px-6 lg:px-8">
-            <p>{t.footer.copyrightPlaceholder}</p>
-            <Link
-              to="/admin/login"
-              className="text-brown/60 transition-colors hover:text-maroon"
-            >
-              {t.footer.adminLogin}
-            </Link>
-          </div>
-        </div>
-      </footer>
+      {/* Institutional 4-Column Footer */}
+      <Footer />
     </div>
   );
 }

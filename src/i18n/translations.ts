@@ -32,13 +32,23 @@ export interface TranslationDictionary {
   };
   footer: {
     missionHeading: string;
+    description: string;
+    tagline: string;
     navigationHeading: string;
+    links: {
+      home: string;
+      submitJigyasa: string;
+      searchSamadhan: string;
+      allSamadhan: string;
+      aboutUs: string;
+    };
     contactHeading: string;
-    contactAddressPlaceholder: string;
-    contactEmailPlaceholder: string;
-    contactPhonePlaceholder: string;
-    contactHoursPlaceholder: string;
-    copyrightPlaceholder: string;
+    contactUnavailable: string;
+    connectHeading: string;
+    instagramLabel: string;
+    instagramAriaLabel: string;
+    copyrightName: string;
+    allRightsReserved: string;
     adminLogin: string;
   };
   admin: {
@@ -407,13 +417,24 @@ export const translations: Record<Language, TranslationDictionary> = {
     },
     footer: {
       missionHeading: 'संस्थागत उद्देश्य',
+      description:
+        'जिज्ञासा समाधान अक्टूबर 2026 से आयोजित सत्यापित प्रश्नोत्तर सत्रों का एक सुव्यवस्थित द्विभाषी ज्ञान संग्रह है।',
+      tagline: 'जिज्ञासा से समाधान तक',
       navigationHeading: 'मुख्य अनुभाग',
+      links: {
+        home: 'मुख्य पृष्ठ',
+        submitJigyasa: 'जिज्ञासा भेजें',
+        searchSamadhan: 'समाधान खोजें',
+        allSamadhan: 'सभी समाधान',
+        aboutUs: 'परिचय',
+      },
       contactHeading: 'संपर्क सूत्र',
-      contactAddressPlaceholder: '[प्लेसहोल्डर पता] संस्थागत कार्यालय, शहर, भारत',
-      contactEmailPlaceholder: 'contact-placeholder@example.org',
-      contactPhonePlaceholder: '+91 00000 00000 (प्लेसहोल्डर)',
-      contactHoursPlaceholder: 'कार्यालय समय: [प्लेसहोल्डर समय]',
-      copyrightPlaceholder: '© 2026 जिज्ञासा समाधान। सर्वाधिकार सुरक्षित।',
+      contactUnavailable: 'संपर्क संबंधी जानकारी जल्द उपलब्ध होगी।',
+      connectHeading: 'जुड़ें',
+      instagramLabel: 'इंस्टाग्राम',
+      instagramAriaLabel: 'इंस्टाग्राम पर जुड़ें (नई टैब में खुलेगा)',
+      copyrightName: 'जिज्ञासा समाधान',
+      allRightsReserved: 'सर्वाधिकार सुरक्षित।',
       adminLogin: 'प्रशासन लॉगिन',
     },
     admin: {
@@ -923,13 +944,24 @@ export const translations: Record<Language, TranslationDictionary> = {
     },
     footer: {
       missionHeading: 'Institutional Mission',
-      navigationHeading: 'Navigation',
-      contactHeading: 'Contact',
-      contactAddressPlaceholder: '[Placeholder Address] Institutional Office, City, India',
-      contactEmailPlaceholder: 'contact-placeholder@example.org',
-      contactPhonePlaceholder: '+91 00000 00000 (Placeholder)',
-      contactHoursPlaceholder: 'Office Hours: [Placeholder Schedule]',
-      copyrightPlaceholder: '© 2026 Jigyasa Samadhan. All rights reserved.',
+      description:
+        'Jigyasa Samadhan is a structured bilingual knowledge repository of verified question-and-answer sessions conducted since October 2026.',
+      tagline: 'From Questions to Answers',
+      navigationHeading: 'Quick Links',
+      links: {
+        home: 'Home',
+        submitJigyasa: 'Submit Jigyasa',
+        searchSamadhan: 'Search Samadhan',
+        allSamadhan: 'All Samadhan',
+        aboutUs: 'About Us',
+      },
+      contactHeading: 'Contact Information',
+      contactUnavailable: 'Official contact information will be available soon.',
+      connectHeading: 'Connect',
+      instagramLabel: 'Instagram',
+      instagramAriaLabel: 'Connect on Instagram (opens in a new tab)',
+      copyrightName: 'Jigyasa Samadhan',
+      allRightsReserved: 'All Rights Reserved.',
       adminLogin: 'Admin Login',
     },
     admin: {

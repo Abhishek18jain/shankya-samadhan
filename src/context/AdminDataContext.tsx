@@ -129,13 +129,13 @@ interface AdminDataContextValue {
 }
 
 const DEFAULT_SITE_SETTINGS: SiteSettings = {
-  contactEmail: 'contact-placeholder@example.org',
-  contactAddress: '[Placeholder Address] Institutional Office, City, India',
-  contactPhone: '+91 00000 00000 (Placeholder)',
-  contactHours: 'Office Hours: [Placeholder Schedule]',
+  contactEmail: '',
+  contactAddress: '',
+  contactPhone: '',
+  contactHours: '',
   footerNote: {
-    hi: '[प्लेसहोल्डर] जिज्ञासा समाधान अक्टूबर 2026 से आयोजित सत्यापित प्रश्नोत्तर सत्रों का एक सुव्यवस्थित द्विभाषी ज्ञान संग्रहालय है।',
-    en: '[Placeholder] Jigyasa Samadhan is a structured, verified bilingual Q&A knowledge archive preserving sessions from October 2026 onward.',
+    hi: 'जिज्ञासा समाधान अक्टूबर 2026 से आयोजित सत्यापित प्रश्नोत्तर सत्रों का एक सुव्यवस्थित द्विभाषी ज्ञान संग्रह है।',
+    en: 'Jigyasa Samadhan is a structured bilingual knowledge repository of verified question-and-answer sessions conducted since October 2026.',
   },
 };
 
